@@ -413,10 +413,15 @@ function hakef_m_tab_orders() {
 			. '<div class="m-item__head"><strong class="m-item__title">' . esc_html( $o['name'] ) . '</strong>' . ( 'new' === $o['status'] ? '<span class="m-badge">חדשה</span>' : '<span class="m-badge m-badge--done">טופלה</span>' )
 			. '<time class="m-muted" datetime="' . esc_attr( mysql2date( 'c', $o['date'] ) ) . '">' . esc_html( hakef_m_date( $o['date'] ) ) . '</time></div>'
 			. '<div class="m-quote">' . nl2br( esc_html( $o['message'] ) ) . '</div>'
-			. '<p class="m-meta">טלפון: <a href="tel:' . esc_attr( preg_replace( '/[^\d+]/', '', $o['phone'] ) ) . '" dir="ltr">' . esc_html( $o['phone'] ) . '</a>' . ( $path ? ' · נשלח מהעמוד: ' . esc_html( $path ) : '' ) . '</p>'
+			. '<p class="m-meta">'
+			. ( $o['phone'] ? 'טלפון: <a href="tel:' . esc_attr( preg_replace( '/[^\d+]/', '', $o['phone'] ) ) . '" dir="ltr">' . esc_html( $o['phone'] ) . '</a>' : '' )
+			. ( $o['phone'] && $o['email'] ? ' · ' : '' )
+			. ( $o['email'] ? 'מייל: <a href="mailto:' . esc_attr( $o['email'] ) . '" dir="ltr">' . esc_html( $o['email'] ) . '</a>' : '' )
+			. ( $path ? ' · נשלח מהעמוד: ' . esc_html( $path ) : '' ) . '</p>'
 			. '<div class="m-actions">'
-			. '<a class="m-btn m-btn--wa" href="' . esc_url( $wa ) . '" target="_blank" rel="noopener">וואטסאפ ללקוח</a>'
-			. '<a class="m-btn" href="tel:' . esc_attr( preg_replace( '/[^\d+]/', '', $o['phone'] ) ) . '">התקשרות</a>'
+			. ( $o['phone'] ? '<a class="m-btn m-btn--wa" href="' . esc_url( $wa ) . '" target="_blank" rel="noopener">וואטסאפ ללקוח</a>'
+				. '<a class="m-btn" href="tel:' . esc_attr( preg_replace( '/[^\d+]/', '', $o['phone'] ) ) . '">התקשרות</a>' : '' )
+			. ( $o['email'] ? '<a class="m-btn" href="mailto:' . esc_attr( $o['email'] ) . '?subject=' . rawurlencode( 'הצעת מחיר מהכיף שבאפיה' ) . '">מייל ללקוח</a>' : '' )
 			. ( 'new' === $o['status']
 				? hakef_m_action( 'order_status', array( 'id' => $o['id'], 'status' => 'done', 'view' => $view ), 'סימון כטופלה', 'm-btn m-btn--ok' )
 				: hakef_m_action( 'order_status', array( 'id' => $o['id'], 'status' => 'new', 'view' => $view ), 'החזרה לחדשות' ) )

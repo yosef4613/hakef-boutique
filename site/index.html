@@ -265,15 +265,20 @@
             <p class="error" id="r-name-err" data-error-for="r-name">נשמח לדעת איך לפנות אליכם</p>
           </div>
           <div class="field">
-            <label class="field__label" for="r-phone">טלפון <span class="opt">(לא חובה בוואטסאפ, חובה במייל)</span></label>
+            <label class="field__label" for="r-phone">טלפון <span class="opt">(לא חובה בוואטסאפ)</span></label>
             <input id="r-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" aria-describedby="r-phone-err">
             <p class="error" id="r-phone-err" data-error-for="r-phone">המספר לא נראה תקין. אפשר גם להשאיר ריק</p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="r-email">מייל <span class="opt">(לא חובה)</span></label>
+            <input id="r-email" name="email" type="email" inputmode="email" autocomplete="email" dir="ltr" aria-describedby="r-email-err">
+            <p class="error" id="r-email-err" data-error-for="r-email">כתובת המייל לא נראית תקינה</p>
           </div>
           <div class="field">
             <label class="field__label" for="r-date">תאריך האירוע <span class="opt">(לא חובה)</span></label>
             <input id="r-date" name="date" type="date">
           </div>
-          <div class="field">
+          <div class="field field--wide">
             <label class="field__label" for="r-place">עיר / מקום האירוע <span class="opt">(לא חובה)</span></label>
             <input id="r-place" name="place" type="text" autocomplete="address-level2" placeholder="למשל: ירושלים, אולם...">
           </div>
@@ -523,6 +528,6 @@
   <a class="btn btn--primary" href="#plan" data-order="bar" tabindex="-1">קבלו הצעת מחיר <span aria-hidden="true">←</span></a>
 </div>
 
-<script src="assets/js/site.js?v=4cd9a929" defer></script>
+<script src="assets/js/site.js?v=80bb6763" defer></script>
 </body>
 </html>

@@ -51,7 +51,7 @@
 
 <?php hakef_mobile_cta(); ?>
 
-<script src="/assets/js/site.js?v=4cd9a929" defer></script>
+<script src="/assets/js/site.js?v=80bb6763" defer></script>
 <?php wp_footer(); ?>
 </body>
 </html>

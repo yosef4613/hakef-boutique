@@ -418,6 +418,7 @@
       '',
       'שם: ' + f.name.value.trim(),
       f.phone.value.trim() ? 'טלפון: ' + f.phone.value.trim() : '',
+      f.email && f.email.value.trim() ? 'מייל: ' + f.email.value.trim() : '',
       orderItem ? 'מה שבחרתי באתר: ' + orderItem : '',
       what ? 'מה מזמינים: ' + what : '',
       planTouched && p.event ? 'סוג האירוע: ' + p.event : '',
@@ -432,6 +433,7 @@
     ];
     return lines.filter(function (l, i) { return l !== '' || i === 1; }).join('\n');
   }
+  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
   function validPhone(v) {
     var d = v.replace(/[^\d+]/g, '');
     if (/^\+972/.test(d)) d = '0' + d.slice(4);
@@ -455,15 +457,18 @@
       mailBtn.addEventListener('click', function () {
         var okName = check(req.elements.name, req.elements.name.value.trim().length > 1);
         var phoneVal = req.elements.phone.value.trim();
-        if (phoneErr) phoneErr.textContent = phoneVal ? phoneErrText : 'כדי לשלוח במייל צריך טלפון, כדי שנחזור אליכם';
-        var okPhone = check(req.elements.phone, !!phoneVal && validPhone(phoneVal));
-        if (!okName || !okPhone) { (okName ? req.elements.phone : req.elements.name).focus(); return; }
+        var emailVal = req.elements.email ? req.elements.email.value.trim() : '';
+        // במייל צריך דרך לחזור ללקוח: טלפון או מייל
+        if (phoneErr) phoneErr.textContent = (phoneVal || emailVal) ? phoneErrText : 'כדי לשלוח במייל צריך טלפון או מייל, כדי שנחזור אליכם';
+        var okPhone = check(req.elements.phone, phoneVal ? validPhone(phoneVal) : !!emailVal);
+        var okEmail = req.elements.email ? check(req.elements.email, !emailVal || validEmail(emailVal)) : true;
+        if (!okName || !okPhone || !okEmail) { (!okName ? req.elements.name : !okPhone ? req.elements.phone : req.elements.email).focus(); return; }
         mailBtn.disabled = true;
         if (mailStatus) mailStatus.textContent = 'שולחים…';
         fetch('/wp-json/hakef/v1/request', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: req.elements.name.value.trim(), phone: phoneVal, message: buildMessage(), page: location.href, website: req.elements.website ? req.elements.website.value : '', t: Date.now() - shownAt })
+          body: JSON.stringify({ name: req.elements.name.value.trim(), phone: phoneVal, email: emailVal, message: buildMessage(), page: location.href, website: req.elements.website ? req.elements.website.value : '', t: Date.now() - shownAt })
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (res) { if (!r.ok || !res.ok) throw new Error(res.error || r.status); });
         }).then(function () {
@@ -483,7 +488,9 @@
       var okName = check(req.elements.name, req.elements.name.value.trim().length > 1);
       var phoneVal = req.elements.phone.value.trim();
       var okPhone = check(req.elements.phone, !phoneVal || validPhone(phoneVal));
-      if (!okName || !okPhone) { (okName ? req.elements.phone : req.elements.name).focus(); return; }
+      var emailVal = req.elements.email ? req.elements.email.value.trim() : '';
+      var okEmail = req.elements.email ? check(req.elements.email, !emailVal || validEmail(emailVal)) : true;
+      if (!okName || !okPhone || !okEmail) { (!okName ? req.elements.name : !okPhone ? req.elements.phone : req.elements.email).focus(); return; }
       var url = 'https://wa.me/' + BUSINESS_WA + '?text=' + encodeURIComponent(buildMessage());
       var done = $('[data-done]', req);
       var fb = $('[data-wa-fallback]', req);
@@ -491,7 +498,7 @@
       window.open(url, '_blank', 'noopener');
       if (done) { done.hidden = false; done.focus({ preventScroll: false }); }
     });
-    $$('#r-name, #r-phone').forEach(function (inp) {
+    $$('#r-name, #r-phone, #r-email').forEach(function (inp) {
       inp.addEventListener('input', function () { var w = inp.closest('.field'); if (w) w.classList.remove('is-invalid'); inp.removeAttribute('aria-invalid'); });
     });
   }
@@ -587,6 +594,8 @@
         if (me.manager) $$('[data-admin]').forEach(function (a) { a.href = me.admin_url; a.hidden = false; });
         var rn = document.getElementById('r-name');
         if (rn && !rn.value) rn.value = me.name;
+        var rm = document.getElementById('r-email');
+        if (rm && !rm.value && me.email) rm.value = me.email;
       })
       .catch(function () {});
   })();
@@ -641,12 +650,12 @@
         name: 'prepare_quote_request',
         description: 'מכין נוסח בקשה להצעת מחיר וקישור וואטסאפ לעסק. לא שולח דבר: הלקוח פותח את הקישור ולוחץ שליחה בעצמו.',
         inputSchema: { type: 'object', properties: {
-          name: { type: 'string' }, event_type: { type: 'string' }, guests: { type: 'integer' },
+          name: { type: 'string' }, phone: { type: 'string' }, email: { type: 'string' }, event_type: { type: 'string' }, guests: { type: 'integer' },
           date: { type: 'string' }, location: { type: 'string' }, items: { type: 'string' }, notes: { type: 'string' }
         } },
         annotations: { readOnlyHint: true },
         execute: function (input) {
-          var labels = { name: 'שם', event_type: 'סוג האירוע', guests: 'מספר אורחים', date: 'תאריך', location: 'מקום', items: 'מה מזמינים', notes: 'הערות' };
+          var labels = { name: 'שם', phone: 'טלפון', email: 'מייל', event_type: 'סוג האירוע', guests: 'מספר אורחים', date: 'תאריך', location: 'מקום', items: 'מה מזמינים', notes: 'הערות' };
           var lines = ['שלום, אשמח לקבל הצעת מחיר.', ''];
           Object.keys(labels).forEach(function (k) { if (input && input[k] !== undefined && String(input[k]).trim()) lines.push(labels[k] + ': ' + String(input[k]).trim().slice(0, 300)); });
           var msg = lines.join('\n');

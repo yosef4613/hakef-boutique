@@ -48,17 +48,22 @@ function hakef_order_mail( $order_id, $to_list = null ) {
 	$html   = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#2a1a1f">'
 		. '<h2 style="margin:0 0 12px">הזמנה חדשה באתר</h2>'
 		. '<p style="margin:0 0 4px"><b>שם:</b> ' . $e( $o['name'] ) . '</p>'
-		. '<p style="margin:0 0 4px"><b>טלפון:</b> <a href="tel:' . esc_attr( $tel ) . '" style="color:#7a1f3d;font-weight:700">' . $e( $o['phone'] ) . '</a>'
-		. ' · <a href="https://wa.me/' . esc_attr( $wa ) . '" style="color:#1a7f37">לפתוח וואטסאפ עם הלקוח</a></p>'
+		. ( $o['phone'] ? '<p style="margin:0 0 4px"><b>טלפון:</b> <a href="tel:' . esc_attr( $tel ) . '" style="color:#7a1f3d;font-weight:700">' . $e( $o['phone'] ) . '</a>'
+			. ' · <a href="https://wa.me/' . esc_attr( $wa ) . '" style="color:#1a7f37">לפתוח וואטסאפ עם הלקוח</a></p>' : '' )
+		. ( $o['email'] ? '<p style="margin:0 0 4px"><b>מייל:</b> <a href="mailto:' . esc_attr( $o['email'] ) . '" style="color:#7a1f3d;font-weight:700">' . $e( $o['email'] ) . '</a> · אפשר להשיב ישר למייל הזה</p>' : '' )
 		. '<div style="margin-top:14px;padding:14px 16px;background:#fbf3f5;border-radius:10px;white-space:pre-wrap">' . $e( $o['message'] ) . '</div>'
 		. ( $o['page'] ? '<p style="margin-top:12px;color:#777;font-size:13px">נשלח מהעמוד: ' . $e( urldecode( $o['page'] ) ) . '</p>' : '' )
-		. '<p style="margin-top:12px;color:#777;font-size:13px">הלקוח בחר לשלוח במייל ולא בוואטסאפ, כדאי לחזור אליו בטלפון.</p>'
+		. '<p style="margin-top:12px;color:#777;font-size:13px">הלקוח בחר לשלוח במייל ולא בוואטסאפ, כדאי לחזור אליו ' . ( $o['phone'] ? 'בטלפון' : 'במייל' ) . '.</p>'
 		. ( function_exists( 'hakef_m_url' ) ? '<p style="margin-top:16px"><a href="' . esc_url( hakef_m_url( 'orders' ) ) . '" style="color:#7a1f3d;font-weight:700">לכל ההזמנות באזור הניהול</a></p>' : '' )
 		. '</div>';
 	$ok = false;
 	// מייל נפרד לכל נמען (בלי לחשוף את הכתובות אחד לשני)
 	foreach ( null === $to_list ? hakef_order_recipients() : (array) $to_list as $to ) {
-		$ok = wp_mail( $to, 'הזמנה חדשה באתר: ' . $o['name'], $html, array( 'Content-Type: text/html; charset=UTF-8' ) ) || $ok;
+		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+		if ( $o['email'] ) {
+			$headers[] = 'Reply-To: ' . $o['email'];   // "השב" במייל עונה ישר ללקוח
+		}
+		$ok = wp_mail( $to, 'הזמנה חדשה באתר: ' . $o['name'], $html, $headers ) || $ok;
 	}
 	return $ok;
 }
@@ -100,6 +105,7 @@ function hakef_order( $post ) {
 		'date'    => $post->post_date,
 		'name'    => $m( 'name' ),
 		'phone'   => $m( 'phone' ),
+		'email'   => $m( 'email' ),
 		'message' => $m( 'message' ),
 		'page'    => $m( 'page' ),
 		'status'  => 'done' === $m( 'status' ) ? 'done' : 'new',
@@ -160,10 +166,13 @@ function hakef_request_handle( WP_REST_Request $r ) {
 
 	$name  = mb_substr( sanitize_text_field( (string) ( $p['name'] ?? '' ) ), 0, 120 );
 	$phone = mb_substr( sanitize_text_field( (string) ( $p['phone'] ?? '' ) ), 0, 40 );
+	$email = strtolower( sanitize_email( (string) ( $p['email'] ?? '' ) ) );
+	$email = is_email( $email ) ? mb_substr( $email, 0, 120 ) : '';
 	$msg   = mb_substr( sanitize_textarea_field( (string) ( $p['message'] ?? '' ) ), 0, 4000 );
 	$page  = esc_url_raw( (string) ( $p['page'] ?? '' ) );
 	$digits = preg_replace( '/\D/', '', $phone );
-	if ( mb_strlen( $name ) < 2 || strlen( $digits ) < 9 ) return new WP_REST_Response( array( 'ok' => false, 'error' => 'missing' ), 422 );
+	// צריך שם, ודרך לחזור ללקוח: טלפון או מייל
+	if ( mb_strlen( $name ) < 2 || ( strlen( $digits ) < 9 && ! $email ) ) return new WP_REST_Response( array( 'ok' => false, 'error' => 'missing' ), 422 );
 	if ( preg_match_all( '~https?://|www\.~i', $msg . ' ' . $name ) > 2 ) return array( 'ok' => true );
 
 	/* עד 5 בקשות ב־10 דקות מאותה כתובת */
@@ -177,10 +186,10 @@ function hakef_request_handle( WP_REST_Request $r ) {
 	$order_id = wp_insert_post( array(
 		'post_type'   => 'hakef_order',
 		'post_status' => 'private',
-		'post_title'  => $name . ' · ' . $phone,
+		'post_title'  => $name . ' · ' . ( $phone ? $phone : $email ),
 	) );
 	if ( $order_id && ! is_wp_error( $order_id ) ) {
-		foreach ( array( 'name' => $name, 'phone' => $phone, 'message' => $msg, 'page' => $page, 'status' => 'new' ) as $k => $v ) {
+		foreach ( array( 'name' => $name, 'phone' => $phone, 'email' => $email, 'message' => $msg, 'page' => $page, 'status' => 'new' ) as $k => $v ) {
 			update_post_meta( $order_id, '_ho_' . $k, $v );
 		}
 	} else {

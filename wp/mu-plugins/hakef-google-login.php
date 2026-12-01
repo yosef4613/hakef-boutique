@@ -217,6 +217,7 @@ function hakef_g_me() {
 		'logged_in' => true,
 		'name'      => $u->display_name,
 		'first'     => $u->first_name ? $u->first_name : $u->display_name,
+		'email'     => $u->user_email,
 		'manager'   => hakef_g_is_manager( $u ),
 		'admin_url' => function_exists( 'hakef_m_url' ) ? hakef_m_url() : admin_url(), // אזור הניהול הפשוט (hakef-manage.php)
 		'logout'    => wp_logout_url( home_url( '/' ) ),
