@@ -141,7 +141,7 @@ function hakef_m_doc( $title, $body, $tab = '', $nav = true, $editing = false ) 
 		. '<script src="' . esc_url( hakef_m_asset( 'js/manage.js' ) ) . '" defer></script>' . "\n"
 		. "</head>\n<body class=\"m-body" . ( $nav && ! $editing ? ' has-bottom-nav' : '' ) . ( $editing ? ' is-editing' : '' ) . "\">\n";
 	echo '<header class="m-top"><div class="m-top__row">'
-		. '<a class="m-brand" href="' . esc_url( hakef_m_url() ) . '"><img src="/assets/img/logo-light-120.webp" srcset="/assets/img/logo-light-140.webp 2x, /assets/img/logo-light-200.webp 3x" width="62" height="56" alt="הכיף שבאפיה"><span>אזור ניהול</span></a>';
+		. '<a class="m-brand" href="' . esc_url( hakef_m_url() ) . '"><img src="/assets/img/logo-round-120.webp" srcset="/assets/img/logo-round-140.webp 2x, /assets/img/logo-round-200.webp 3x" width="62" height="56" alt="הכיף שבאפיה"><span>אזור ניהול</span></a>';
 	if ( $u->exists() ) {
 		echo '<p class="m-top__user"><span class="m-top__hi">שלום, ' . esc_html( $u->first_name ? $u->first_name : $u->display_name ) . '</span>'
 			. '<a href="' . esc_url( home_url( '/' ) ) . '">לאתר</a>'

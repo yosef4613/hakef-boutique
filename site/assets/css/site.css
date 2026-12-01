@@ -974,3 +974,19 @@ h1, h2, h3 { text-wrap: balance; }   /* בלי מילה יתומה בשורה ה
 .page-head__alt { margin-top: 12px; }
 .event-block .micro { margin-top: 10px; }
 .product__cta .micro + .micro { margin-top: 6px; }
+
+/* הלוגו בכותרת שומר על הצורה שלו תמיד: לא מתכווץ כשיש בכותרת עוד כפתורים (מחוברים, מנהלים) */
+.brand, .brand__logo { flex-shrink: 0; }
+.brand__logo { width: auto; aspect-ratio: 133 / 120; }
+/* מחוברים: פחות רווח בתפריט, ולמנהלים בלי "הצעת מחיר" (הם העסק) */
+.site-header.is-signed .main-nav ul { gap: clamp(12px, 1.5vw, 26px); }
+.site-header.is-manager .header-cta { display: none; }
+@media (max-width: 900px) {
+  .header-user { display: none; }   /* בטלפון השם מופיע בתפריט: "יציאה (שם)" */
+}
+@media (max-width: 420px) {
+  .header-admin { height: 34px; padding: 0 10px; font-size: 0.8rem; }
+}
+
+@media (min-width: 901px) and (max-width: 1010px) { .site-header.is-signed .header-user { display: none; } }
+@media (max-width: 360px) { .site-header.is-manager .brand__logo { height: 46px; } .site-header.is-manager .site-header__tools { gap: 6px; } }

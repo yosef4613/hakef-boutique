@@ -11,7 +11,7 @@
 <link rel="preload" href="/assets/fonts/BonaNova-400-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/Heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/fonts.css?v=5dffb2b5">
-<link rel="stylesheet" href="/assets/css/site.css?v=c9042a34">
+<link rel="stylesheet" href="/assets/css/site.css?v=f589ea46">
 <script>
   /* העדפת תנועה: לפני הציור הראשון, כדי שלא יהיה הבהוב */
   (function () {
@@ -32,7 +32,7 @@
 <header class="site-header" id="top">
   <div class="container site-header__row">
     <a class="brand" href="/" aria-label="הכיף שבאפיה — דף הבית">
-      <img class="brand__logo" src="/assets/img/logo-light-120.webp" srcset="/assets/img/logo-light-140.webp 2x, /assets/img/logo-light-200.webp 3x" width="133" height="120" alt="">
+      <img class="brand__logo" src="/assets/img/logo-round-120.webp" srcset="/assets/img/logo-round-140.webp 2x, /assets/img/logo-round-200.webp 3x" width="133" height="120" alt="">
       <span class="brand__text"><small>קייטרינג קינוחים<br>בוטיק</small></span>
     </a>
     <nav class="main-nav" aria-label="ניווט ראשי">

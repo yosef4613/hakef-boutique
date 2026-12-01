@@ -573,7 +573,7 @@
             // בכותרת: "שלום, [שם]" ולידו "יציאה" קטן
             var who = document.createElement('span'), nm = document.createElement('strong');
             who.className = 'header-user'; who.title = me.name;
-            nm.textContent = me.first;
+            nm.textContent = String(me.first || '').split(' ')[0];
             who.appendChild(document.createTextNode('שלום, ')); who.appendChild(nm);
             a.parentNode.insertBefore(who, a);
             a.textContent = 'יציאה';
@@ -583,7 +583,7 @@
           a.removeAttribute('data-login');
         });
         var hdr = document.querySelector('.site-header');
-        if (hdr) hdr.classList.add('is-signed');
+        if (hdr) { hdr.classList.add('is-signed'); if (me.manager) hdr.classList.add('is-manager'); }
         if (me.manager) $$('[data-admin]').forEach(function (a) { a.href = me.admin_url; a.hidden = false; });
         var rn = document.getElementById('r-name');
         if (rn && !rn.value) rn.value = me.name;
