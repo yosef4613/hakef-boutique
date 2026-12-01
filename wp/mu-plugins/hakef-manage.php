@@ -442,9 +442,12 @@ function hakef_m_notify_box() {
 		$boxes .= '<label class="m-check"><input type="checkbox" name="notify[]" value="' . (int) $u->ID . '"' . checked( $checked, true, false ) . '> '
 			. esc_html( $u->display_name ) . ' <span class="m-muted" dir="ltr">' . esc_html( $u->user_email ) . '</span></label>';
 	}
+	$extra = function_exists( 'hakef_order_extra_emails' ) ? hakef_order_extra_emails() : array();
+	$names = array_merge( $names, $extra );
 	return '<details class="m-card m-notify"><summary><strong>מייל על כל הזמנה חדשה</strong> <span class="m-muted">נשלח אל: ' . esc_html( $names ? implode( ', ', $names ) : 'תיבת העסק' ) . ' · שינוי</span></summary>'
 		. hakef_m_form_open( 'notify_save' )
 		. '<fieldset class="m-fieldset"><legend class="m-label">מי מקבל מייל כשמגיעה הזמנה מהטופס באתר?</legend><div class="m-checks m-checks--col">' . $boxes . '</div></fieldset>'
+		. hakef_m_field( 'notify_extra', 'כתובות נוספות', implode( "\n", $extra ), 'textarea-short', 'מקבלות את המייל בלי גישה לניהול האתר. כתובת אחת בכל שורה.', 'dir="ltr"' )
 		. '<button class="btn btn--primary" type="submit">שמירה</button></form></details>';
 }
 
@@ -680,6 +683,14 @@ function hakef_m_handle() {
 		$admins = wp_list_pluck( hakef_order_admins(), 'ID' );
 		$ids    = array_values( array_intersect( array_map( 'intval', (array) hakef_m_post( 'notify' ) ), array_map( 'intval', $admins ) ) );
 		update_option( 'hakef_order_notify', $ids, false );
+		$extra = array();
+		foreach ( preg_split( '/[\s,;]+/', (string) hakef_m_post( 'notify_extra', 'textarea' ) ) as $em ) {
+			$em = strtolower( sanitize_email( $em ) );
+			if ( is_email( $em ) ) {
+				$extra[] = $em;
+			}
+		}
+		update_option( 'hakef_order_notify_extra', array_values( array_unique( array_slice( $extra, 0, 10 ) ) ), false );
 		hakef_m_back( 'orders', array( 'done' => 'notify-saved' ) );
 	}
 

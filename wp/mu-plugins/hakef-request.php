@@ -25,7 +25,42 @@ function hakef_order_recipients() {
 	if ( ! $emails ) {
 		$emails[] = HAKEF_REQUEST_TO;
 	}
+	$emails = array_merge( $emails, hakef_order_extra_emails() );
 	return array_values( array_unique( (array) apply_filters( 'hakef_request_to', $emails ) ) );
+}
+
+/** כתובות נוספות שמקבלות מייל על הזמנה חדשה, בלי להיות מנהלים באתר */
+function hakef_order_extra_emails() {
+	$x = get_option( 'hakef_order_notify_extra', array() );
+	return array_values( array_filter( array_map( 'strtolower', is_array( $x ) ? $x : array() ), 'is_email' ) );
+}
+
+/** המייל על הזמנה: נבנה מההזמנה השמורה ונשלח בנפרד לכל נמען. מחזיר true אם לפחות מייל אחד יצא */
+function hakef_order_mail( $order_id, $to_list = null ) {
+	$o = hakef_order( $order_id );
+	if ( ! $o ) {
+		return false;
+	}
+	$digits = preg_replace( '/\D/', '', $o['phone'] );
+	$tel    = preg_replace( '/[^\d+]/', '', $o['phone'] );
+	$wa     = preg_replace( '/^0/', '972', $digits );
+	$e      = static function ( $s ) { return esc_html( $s ); };
+	$html   = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#2a1a1f">'
+		. '<h2 style="margin:0 0 12px">הזמנה חדשה באתר</h2>'
+		. '<p style="margin:0 0 4px"><b>שם:</b> ' . $e( $o['name'] ) . '</p>'
+		. '<p style="margin:0 0 4px"><b>טלפון:</b> <a href="tel:' . esc_attr( $tel ) . '" style="color:#7a1f3d;font-weight:700">' . $e( $o['phone'] ) . '</a>'
+		. ' · <a href="https://wa.me/' . esc_attr( $wa ) . '" style="color:#1a7f37">לפתוח וואטסאפ עם הלקוח</a></p>'
+		. '<div style="margin-top:14px;padding:14px 16px;background:#fbf3f5;border-radius:10px;white-space:pre-wrap">' . $e( $o['message'] ) . '</div>'
+		. ( $o['page'] ? '<p style="margin-top:12px;color:#777;font-size:13px">נשלח מהעמוד: ' . $e( urldecode( $o['page'] ) ) . '</p>' : '' )
+		. '<p style="margin-top:12px;color:#777;font-size:13px">הלקוח בחר לשלוח במייל ולא בוואטסאפ, כדאי לחזור אליו בטלפון.</p>'
+		. ( function_exists( 'hakef_m_url' ) ? '<p style="margin-top:16px"><a href="' . esc_url( hakef_m_url( 'orders' ) ) . '" style="color:#7a1f3d;font-weight:700">לכל ההזמנות באזור הניהול</a></p>' : '' )
+		. '</div>';
+	$ok = false;
+	// מייל נפרד לכל נמען (בלי לחשוף את הכתובות אחד לשני)
+	foreach ( null === $to_list ? hakef_order_recipients() : (array) $to_list as $to ) {
+		$ok = wp_mail( $to, 'הזמנה חדשה באתר: ' . $o['name'], $html, array( 'Content-Type: text/html; charset=UTF-8' ) ) || $ok;
+	}
+	return $ok;
 }
 
 /* ------------------------------------------------------------------ ההזמנות (לא ציבוריות) */
@@ -152,24 +187,7 @@ function hakef_request_handle( WP_REST_Request $r ) {
 		$order_id = 0;
 	}
 
-	$tel = preg_replace( '/[^\d+]/', '', $phone );
-	$wa  = preg_replace( '/^0/', '972', $digits );
-	$e   = static function ( $s ) { return esc_html( $s ); };
-	$html = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#2a1a1f">'
-		. '<h2 style="margin:0 0 12px">הזמנה חדשה באתר</h2>'
-		. '<p style="margin:0 0 4px"><b>שם:</b> ' . $e( $name ) . '</p>'
-		. '<p style="margin:0 0 4px"><b>טלפון:</b> <a href="tel:' . esc_attr( $tel ) . '" style="color:#7a1f3d;font-weight:700">' . $e( $phone ) . '</a>'
-		. ' · <a href="https://wa.me/' . esc_attr( $wa ) . '" style="color:#1a7f37">לפתוח וואטסאפ עם הלקוח</a></p>'
-		. '<div style="margin-top:14px;padding:14px 16px;background:#fbf3f5;border-radius:10px;white-space:pre-wrap">' . $e( $msg ) . '</div>'
-		. ( $page ? '<p style="margin-top:12px;color:#777;font-size:13px">נשלח מהעמוד: ' . $e( $page ) . '</p>' : '' )
-		. '<p style="margin-top:12px;color:#777;font-size:13px">הלקוח בחר לשלוח במייל ולא בוואטסאפ, כדאי לחזור אליו בטלפון.</p>'
-		. ( $order_id && function_exists( 'hakef_m_url' ) ? '<p style="margin-top:16px"><a href="' . esc_url( hakef_m_url( 'orders' ) ) . '" style="color:#7a1f3d;font-weight:700">לכל ההזמנות באזור הניהול</a></p>' : '' )
-		. '</div>';
-	// מייל נפרד לכל מנהל (בלי לחשוף את הכתובות אחד לשני)
-	$ok = false;
-	foreach ( hakef_order_recipients() as $to ) {
-		$ok = wp_mail( $to, 'הזמנה חדשה באתר: ' . $name, $html, array( 'Content-Type: text/html; charset=UTF-8' ) ) || $ok;
-	}
+	$ok = $order_id ? hakef_order_mail( $order_id ) : false;
 	// גם אם המייל לא יצא, הבקשה שמורה באזור הניהול
 	return ( $ok || $order_id ) ? array( 'ok' => true ) : new WP_REST_Response( array( 'ok' => false, 'error' => 'mail' ), 502 );
 }
