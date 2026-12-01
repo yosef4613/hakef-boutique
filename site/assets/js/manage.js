@@ -43,6 +43,10 @@
       im.src = URL.createObjectURL(file);
       box.innerHTML = '';
       box.appendChild(im);
+      var drop = input.closest('.m-photo__drop');
+      if (drop) drop.classList.add('has-img');
+      var cta = input.closest('.m-photo').querySelector('[data-photo-cta]');
+      if (cta) cta.lastChild.textContent = 'החלפת התמונה';
       dirty = true;
       pending = shrink(file).then(function (small) {
         if (small) {
@@ -91,6 +95,13 @@
     mainCat.addEventListener('change', syncCats);
     syncCats();
   }
+
+  /* ---------- תיבות טקסט שגדלות עם הכתיבה (נוח בטלפון: רואים את כל המתכון בלי לגלול בתוך התיבה) */
+  Array.prototype.forEach.call(document.querySelectorAll('.m-form textarea'), function (t) {
+    var grow = function () { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+    t.addEventListener('input', grow);
+    if (t.value) grow();
+  });
 
   /* ---------- יציאה מטופס עם שינויים שלא נשמרו */
   Array.prototype.forEach.call(document.querySelectorAll('[data-m-form]'), function (f) {

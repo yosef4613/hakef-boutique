@@ -96,13 +96,32 @@ add_filter( 'login_redirect', function ( $redirect, $requested, $user ) {
 	return $redirect;
 }, 20, 3 );
 
+/* מנהלים נשארים מחוברים בטלפון 90 יום (במקום 14), כדי שלא יצטרכו להתחבר שוב כל פעם */
+add_filter( 'auth_cookie_expiration', function ( $length, $user_id, $remember ) {
+	return $remember && ( user_can( $user_id, 'edit_recipes' ) || user_can( $user_id, 'moderate_comments' ) ) ? 90 * DAY_IN_SECONDS : $length;
+}, 10, 3 );
+
 /* ------------------------------------------------------------------ שלד העמוד */
+/** סמלים פשוטים לניווט התחתון */
+function hakef_m_icon( $name ) {
+	$paths = array(
+		'home'     => '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/>',
+		'orders'   => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3.5h6v3H9zM8.5 11h7M8.5 15h4.5"/>',
+		'comments' => '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
+		'recipes'  => '<path d="M6 4h10.5A2.5 2.5 0 0 1 19 6.5V20H8.5A2.5 2.5 0 0 1 6 17.5z"/><path d="M6 17.5A2.5 2.5 0 0 1 8.5 15H19"/>',
+		'products' => '<path d="M4 20h16M5.5 20v-7h13v7M5.5 16.5c2 1.2 4.3 1.2 6.5 0s4.5-1.2 6.5 0M9 13v-2.5M15 13v-2.5M12 13V9.5"/>',
+		'camera'   => '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+	);
+	return '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+		. ( isset( $paths[ $name ] ) ? $paths[ $name ] : '' ) . '</svg>';
+}
+
 function hakef_m_asset( $rel ) {
 	$file = ABSPATH . 'assets/' . $rel;
 	return home_url( '/assets/' . $rel ) . '?v=' . ( is_readable( $file ) ? substr( md5_file( $file ), 0, 8 ) : HAKEF_MANAGE_VERSION );
 }
 
-function hakef_m_doc( $title, $body, $tab = '', $nav = true ) {
+function hakef_m_doc( $title, $body, $tab = '', $nav = true, $editing = false ) {
 	header( 'Content-Type: text/html; charset=utf-8' );
 	$u = wp_get_current_user();
 	echo '<!doctype html>' . "\n" . '<html lang="he" dir="rtl">' . "\n<head>\n" . '<meta charset="utf-8">' . "\n"
@@ -110,11 +129,17 @@ function hakef_m_doc( $title, $body, $tab = '', $nav = true ) {
 		. '<meta name="theme-color" content="#2a1a1f">' . "\n" . '<meta name="robots" content="noindex, nofollow">' . "\n"
 		. '<title>' . esc_html( $title ) . ' | אזור ניהול | הכיף שבאפיה</title>' . "\n"
 		. '<link rel="icon" href="/assets/img/logo-120.png">' . "\n"
+		// "הוספה למסך הבית": נפתח כמו אפליקציה, עם הלוגו
+		. '<link rel="manifest" href="/assets/manage-manifest.json">' . "\n"
+		. '<link rel="apple-touch-icon" href="/assets/img/m-icon-180.png">' . "\n"
+		. '<meta name="apple-mobile-web-app-capable" content="yes">' . "\n"
+		. '<meta name="mobile-web-app-capable" content="yes">' . "\n"
+		. '<meta name="apple-mobile-web-app-title" content="ניהול האתר">' . "\n"
 		. '<link rel="stylesheet" href="' . esc_url( hakef_m_asset( 'css/fonts.css' ) ) . '">' . "\n"
 		. '<link rel="stylesheet" href="' . esc_url( hakef_m_asset( 'css/site.css' ) ) . '">' . "\n"
 		. '<link rel="stylesheet" href="' . esc_url( hakef_m_asset( 'css/manage.css' ) ) . '">' . "\n"
 		. '<script src="' . esc_url( hakef_m_asset( 'js/manage.js' ) ) . '" defer></script>' . "\n"
-		. "</head>\n<body class=\"m-body\">\n";
+		. "</head>\n<body class=\"m-body" . ( $nav && ! $editing ? ' has-bottom-nav' : '' ) . ( $editing ? ' is-editing' : '' ) . "\">\n";
 	echo '<header class="m-top"><div class="m-top__row">'
 		. '<a class="m-brand" href="' . esc_url( hakef_m_url() ) . '"><img src="/assets/img/logo-light-120.webp" srcset="/assets/img/logo-light-140.webp 2x" width="62" height="56" alt="הכיף שבאפיה"><span>אזור ניהול</span></a>';
 	if ( $u->exists() ) {
@@ -133,8 +158,19 @@ function hakef_m_doc( $title, $body, $tab = '', $nav = true ) {
 		echo '</nav>';
 	}
 	echo "</header>\n<main class=\"m-main\" id=\"main\">\n" . $body . "\n</main>\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- נבנה עם esc_*
-	if ( $nav && current_user_can( 'edit_posts' ) ) {
+	if ( $nav && ! $editing && current_user_can( 'edit_posts' ) ) {
 		echo '<footer class="m-foot"><a href="' . esc_url( admin_url() ) . '">ממשק וורדפרס המלא (למתקדמים)</a></footer>';
+	}
+	// בטלפון: ניווט תחתון גדול, כמו באפליקציה (בעריכה הוא מתחלף בכפתורי השמירה)
+	if ( $nav && ! $editing ) {
+		echo '<nav class="m-bottom" aria-label="ניווט">';
+		foreach ( hakef_m_tabs() as $key => $t ) {
+			$on = $key === $tab;
+			echo '<a class="m-bn' . ( $on ? ' is-on' : '' ) . '" href="' . esc_url( hakef_m_url( $key ) ) . '"' . ( $on ? ' aria-current="page"' : '' ) . '>'
+				. hakef_m_icon( $key ) . '<span>' . esc_html( $t[0] ) . '</span>'
+				. ( $t[2] ? '<b class="m-bn__count" aria-label="' . (int) $t[2] . ' חדשים">' . (int) $t[2] . '</b>' : '' ) . '</a>';
+		}
+		echo '</nav>';
 	}
 	echo "\n</body>\n</html>\n";
 }
@@ -207,12 +243,15 @@ function hakef_m_field( $name, $label, $value, $type = 'text', $help = '', $attr
 
 /** שדה התמונה: תצוגה מקדימה, בחירה מהטלפון או מהמחשב, והסרה */
 function hakef_m_photo_field( $current_html, $can_remove ) {
+	$cta = $current_html ? 'החלפת התמונה' : 'צילום או בחירת תמונה';
 	return '<div class="m-field m-photo"><span class="m-label" id="m-photo-l">תמונה</span>'
-		. '<div class="m-photo__row"><div class="m-photo__preview" data-photo-preview>' . ( $current_html ? $current_html : '<span class="m-photo__empty">אין תמונה עדיין</span>' ) . '</div>'
-		. '<div class="m-photo__side"><label class="m-btn m-photo__pick"><input class="m-file" type="file" name="photo" accept="image/*" data-photo-input aria-labelledby="m-photo-l">בחירת תמונה</label>'
-		. '<p class="m-help">צילום מהטלפון או קובץ מהמחשב. התמונה מוקטנת לבד לפני ההעלאה. הכי יפה: צילום אמיתי, באור טבעי.</p>'
+		. '<label class="m-photo__drop' . ( $current_html ? ' has-img' : '' ) . '">'
+		. '<input class="m-file" type="file" name="photo" accept="image/*" data-photo-input aria-labelledby="m-photo-l m-photo-cta">'
+		. '<span class="m-photo__preview" data-photo-preview>' . ( $current_html ? $current_html : hakef_m_icon( 'camera' ) ) . '</span>'
+		. '<span class="m-photo__cta" id="m-photo-cta" data-photo-cta>' . hakef_m_icon( 'camera' ) . esc_html( $cta ) . '</span></label>'
+		. '<p class="m-help">נוגעים כאן, ואפשר לצלם או לבחור מהגלריה. התמונה מוקטנת לבד. הכי יפה: צילום אמיתי, באור יום.</p>'
 		. ( $can_remove ? '<label class="m-check"><input type="checkbox" name="photo_remove" value="1"> הסרת התמונה הנוכחית</label>' : '' )
-		. '</div></div></div>';
+		. '</div>';
 }
 
 function hakef_m_notice() {
@@ -270,7 +309,7 @@ function hakef_m_render() {
 		default:
 			$body = hakef_m_tab_home();
 	}
-	hakef_m_doc( $tabs[ $tab ][0], hakef_m_notice() . $body, $tab );
+	hakef_m_doc( $tabs[ $tab ][0], hakef_m_notice() . $body, $tab, true, '' !== $edit && in_array( $tab, array( 'recipes', 'products' ), true ) );
 }
 
 function hakef_m_tab_home() {
@@ -290,15 +329,25 @@ function hakef_m_tab_home() {
 	if ( isset( $tabs['products'] ) ) {
 		$stats .= '<a class="m-stat" href="' . esc_url( hakef_m_url( 'products' ) ) . '"><strong>' . (int) wp_count_posts( 'hakef_product' )->publish . '</strong><span>מוצרים באתר</span></a>';
 	}
-	$html  = '<h1 class="m-h1">שלום ' . esc_html( $name ) . '</h1><div class="m-stats">' . $stats . '</div>';
+	$todo = '';
+	if ( ! empty( $tabs['orders'][2] ) ) {
+		$n     = (int) $tabs['orders'][2];
+		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'orders' ) ) . '">' . hakef_m_icon( 'orders' ) . '<span>' . ( 1 === $n ? 'הזמנה חדשה אחת מהאתר' : $n . ' הזמנות חדשות מהאתר' ) . '</span><i aria-hidden="true">←</i></a>';
+	}
+	if ( ! empty( $tabs['comments'][2] ) ) {
+		$n     = (int) $tabs['comments'][2];
+		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'comments' ) ) . '">' . hakef_m_icon( 'comments' ) . '<span>' . ( 1 === $n ? 'תגובה אחת מחכה לאישור' : $n . ' תגובות מחכות לאישור' ) . '</span><i aria-hidden="true">←</i></a>';
+	}
+	$html  = '<h1 class="m-h1">שלום ' . esc_html( $name ) . '</h1>'
+		. ( $todo ? '<div class="m-todos">' . $todo . '</div>' : '<p class="m-allgood">אין הזמנות או תגובות שמחכות לטיפול.</p>' );
 	$quick = '';
 	if ( isset( $tabs['recipes'] ) ) {
-		$quick .= '<a class="btn btn--primary" href="' . esc_url( hakef_m_url( 'recipes', array( 'edit' => 'new' ) ) ) . '">+ מתכון חדש</a>';
+		$quick .= '<a class="btn btn--primary m-big" href="' . esc_url( hakef_m_url( 'recipes', array( 'edit' => 'new' ) ) ) . '">' . hakef_m_icon( 'recipes' ) . ' הוספת מתכון</a>';
 	}
 	if ( isset( $tabs['products'] ) ) {
-		$quick .= '<a class="m-btn m-btn--big" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => 'new' ) ) ) . '">+ מוצר חדש</a>';
+		$quick .= '<a class="m-btn m-big" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => 'new' ) ) ) . '">' . hakef_m_icon( 'products' ) . ' הוספת מוצר</a>';
 	}
-	$html .= $quick ? '<div class="m-quick">' . $quick . '</div>' : '';
+	$html .= ( $quick ? '<div class="m-quick">' . $quick . '</div>' : '' ) . '<div class="m-stats">' . $stats . '</div>';
 
 	if ( isset( $tabs['orders'] ) ) {
 		$recent = get_posts( array( 'post_type' => 'hakef_order', 'post_status' => 'private', 'numberposts' => 3 ) );
@@ -320,6 +369,10 @@ function hakef_m_tab_home() {
 		$html .= '<section class="m-card"><h2 class="m-h2">רשימת התפוצה</h2><p><strong>' . (int) hakef_sub_count( 'active' ) . '</strong> נרשמים פעילים (אישרו במייל).</p>'
 			. '<p><a class="text-link" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=hakef_sub_export' ), 'hakef_sub_export' ) ) . '">הורדת הרשימה (קובץ לאקסל)</a></p></section>';
 	}
+	$html .= '<section class="m-card m-install"><h2 class="m-h2">אייקון במסך הבית של הטלפון</h2>'
+		. '<p>כדי לפתוח את אזור הניהול בנגיעה אחת, כמו אפליקציה:</p>'
+		. '<p><strong>באנדרואיד (כרום):</strong> תפריט שלוש הנקודות ⋮ ← "הוספה למסך הבית".</p>'
+		. '<p><strong>באייפון (ספארי):</strong> כפתור השיתוף ← "הוספה למסך הבית".</p></section>';
 	if ( isset( $tabs['recipes'] ) && function_exists( 'hakef_rr_settings' ) && defined( 'HAKEF_RR_DAYS' ) ) {
 		$s     = hakef_rr_settings();
 		$t     = $s['enabled'] ? 'כל יום ' . HAKEF_RR_DAYS[ $s['day'] ] . ' בשעה ' . (int) $s['hour'] . ':00' : 'כבויה';
