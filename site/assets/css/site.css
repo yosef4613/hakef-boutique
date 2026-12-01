@@ -990,3 +990,15 @@ h1, h2, h3 { text-wrap: balance; }   /* בלי מילה יתומה בשורה ה
 
 @media (min-width: 901px) and (max-width: 1010px) { .site-header.is-signed .header-user { display: none; } }
 @media (max-width: 360px) { .site-header.is-manager .brand__logo { height: 46px; } .site-header.is-manager .site-header__tools { gap: 6px; } }
+
+/* במגע (טלפון): קישורים שעומדים לבד גבוהים מספיק לאצבע (44 פיקסלים), בלי לשנות את המראה */
+@media (pointer: coarse) {
+  a.text-link:not(:where(p, li, td, th) *), .text-link--wa, .recipe__print, .cake h3 a, .price-sec h2 a, .shop-cat__head .text-link {
+    display: inline-flex; align-items: center; min-height: 44px;
+  }
+  input[type="range"] { height: 44px; }
+}
+
+/* המחיר וסימן השקל תמיד באותה שורה */
+.price-table strong, .p-card__price strong, .product__price strong { white-space: nowrap; }
+.price-table td { white-space: nowrap; }
