@@ -959,3 +959,18 @@ h1, h2, h3 { text-wrap: balance; }   /* בלי מילה יתומה בשורה ה
 
 /* מסך בינוני: בכותרת אין מקום לכל הכפתורים. "הצעת מחיר" יורד (יש כפתור ראשי בעמוד עצמו) */
 @media (min-width: 901px) and (max-width: 1120px) { .header-cta { display: none; } }
+
+/* שלב 2: מה נבחר בשלב 1 (המתכנן), ומוצר שנבחר בעמוד אחר */
+.request__plan { margin: -6px 0 26px; padding: 16px 18px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line); }
+.request__plan-empty { color: var(--ink-2); }
+.request__plan-title { font-weight: 700; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.request__plan-title .text-link { font-weight: 400; font-size: 0.95rem; }
+.request__plan-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 20px; }
+.request__plan-list li { color: var(--ink-2); }
+.request__plan-list li strong { color: var(--ink); font-weight: 600; }
+.request__item { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.request__item:only-child, .request__item:has(+ [hidden] + [hidden]) { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.request__x { background: none; border: 0; color: var(--ink-3); text-decoration: underline; cursor: pointer; padding: 4px; font-size: 0.9rem; }
+.page-head__alt { margin-top: 12px; }
+.event-block .micro { margin-top: 10px; }
+.product__cta .micro + .micro { margin-top: 6px; }

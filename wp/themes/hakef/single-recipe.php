@@ -127,6 +127,7 @@ echo $crumbs; // phpcs:ignore WordPress.Security.EscapeOutput -- נבנה עם e
       <div>
         <h2 id="order-t">רוצים את זה מוכן לאירוע?</h2>
         <p>את <?php echo esc_html( $title ); ?> ועוד עשרות קינוחים אנחנו מכינים טריים לאירועים, בבר קינוחים או במגשים מוכנים. ירושלים והסביבה.</p>
+        <p class="micro">אין וואטסאפ? <?php echo hakef_mail_order_link( $title . ' (מהמתכונים), מוכן לאירוע' ); // phpcs:ignore ?></p>
       </div>
       <a class="btn btn--primary" href="<?php echo esc_url( hakef_wa( 'שלום, ראיתי באתר את המתכון "' . $title . '" ואשמח להצעת מחיר לאירוע' ) ); ?>" target="_blank" rel="noopener" data-wa><?php echo hakef_wa_icon(); // phpcs:ignore ?> הצעת מחיר בוואטסאפ</a>
     </div>

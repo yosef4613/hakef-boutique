@@ -269,6 +269,7 @@
       $('[data-bar-guests]', planBar).textContent = g >= 400 ? '400+' : g;
       $('[data-bar-cake]', planBar).hidden = !withCake;
     }
+    planChanged();
     if (planStatus) {
       clearTimeout(statusTimer);
       statusTimer = setTimeout(function () {
@@ -295,30 +296,119 @@
     }, { rootMargin: '-35% 0px -20% 0px' }).observe(planForm);
   }
 
-  /* ---------- קישורי "הזמנה": מסמנים מראש מה מזמינים ---------- */
-  var ORDER_MAP = { bar: 'בר פטיפורים מעוצב', cake: 'עוגה מעוצבת' };
-  function applyOrder(kind) {
-    var box = document.querySelector('#request-form input[name="what"][value="' + ORDER_MAP[kind] + '"]');
-    if (box) box.checked = true;
-    if (kind === 'cake') {
-      var bar = document.querySelector('#request-form input[name="what"][value="' + ORDER_MAP.bar + '"]');
-      if (bar) bar.checked = false;
+  /* ---------- שלב 1 ושלב 2 מסונכרנים: מה נבחר במתכנן, מה מזמינים, ומוצר מעמוד אחר ----------
+     הבחירות נשמרות בדפדפן לאורך הביקור (sessionStorage), כך שמעבר בין עמודים או רענון לא מוחקים אותן. */
+  var req = $('#request-form');
+  var STORE = 'hakef-request-v1';
+  var WHAT = { bar: 'בר פטיפורים מעוצב', trays: 'מגשי פטיפורים וקינוחים', cake: 'עוגה מעוצבת' };
+  var whatManual = false;   // הלקוח בחר בעצמו "מה מזמינים": המתכנן כבר לא משנה את הסימון
+  var orderItem = '';       // מוצר, קטגוריה או מתכון שממנו הגיעו לטופס
+
+  function setWhat(value, on) {
+    var box = req && req.querySelector('input[name="what"][value="' + value + '"]');
+    if (box) box.checked = on;
+  }
+  /* "מה מזמינים" לפי המתכנן: הקמת בר או מגשים מוכנים, ועוגה כשהיא מומלצת */
+  function syncWhat() {
+    if (!req || whatManual || !planTouched || !lastPlan) return;
+    var trays = /מגשים/.test(lastPlan.delivery || '');
+    setWhat(WHAT.bar, !trays);
+    setWhat(WHAT.trays, trays);
+    setWhat(WHAT.cake, !!lastPlan.cake);
+  }
+  /* בשלב 2: מה נבחר בשלב 1 */
+  function renderSummary() {
+    if (!req) return;
+    var empty = $('[data-plan-empty]', req), filled = $('[data-plan-filled]', req), list = $('[data-plan-list]', req);
+    var p = lastPlan || {};
+    if (empty) empty.hidden = planTouched;
+    if (filled) filled.hidden = !planTouched;
+    if (planTouched && list) {
+      var rows = [
+        p.event ? ['אירוע', p.event] : null,
+        ['אורחים', 'כ־' + p.guests],
+        ['תפקיד הבר', p.role],
+        ['חלבי או פרווה', p.kosher],
+        ['אספקה', p.delivery],
+        ['הערכה', 'כ־' + p.total + ' יחידות' + (p.cake ? ' + עוגה מרכזית' : '')]
+      ].filter(Boolean);
+      list.innerHTML = '';
+      rows.forEach(function (r) {
+        var li = document.createElement('li'), b = document.createElement('strong');
+        li.append(r[0] + ': ');
+        b.textContent = r[1];
+        li.appendChild(b);
+        list.appendChild(li);
+      });
     }
+    var line = $('[data-item-line]', req);
+    if (line) { line.hidden = !orderItem; $('[data-item-name]', line).textContent = orderItem; }
+  }
+  function saveState() {
+    if (!req) return;
+    var st = { touched: planTouched, manual: whatManual, item: orderItem, plan: {}, req: {} };
+    if (planForm) $$('input', planForm).forEach(function (i) { if (i.type === 'range' || i.checked) st.plan[i.name] = i.value; });
+    $$('input, textarea', req).forEach(function (i) {
+      if (!i.name || i.name === 'website') return;
+      if (i.type === 'checkbox') { st.req.what = st.req.what || []; if (i.checked) st.req.what.push(i.value); }
+      else st.req[i.name] = i.value;
+    });
+    try { sessionStorage.setItem(STORE, JSON.stringify(st)); } catch (e) {}
+  }
+  function restoreState() {
+    var st = null;
+    try { st = JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch (e) {}
+    if (!st || !req) return;
+    if (planForm && st.plan) Object.keys(st.plan).forEach(function (k) {
+      $$('input[name="' + k + '"]', planForm).forEach(function (i) { if (i.type === 'range') i.value = st.plan[k]; else i.checked = i.value === st.plan[k]; });
+    });
+    if (st.req) {
+      Object.keys(st.req).forEach(function (k) { if (k !== 'what' && req.elements[k] && req.elements[k].type !== 'checkbox') req.elements[k].value = st.req[k]; });
+      if (st.req.what) $$('input[name="what"]', req).forEach(function (i) { i.checked = st.req.what.indexOf(i.value) > -1; });
+    }
+    planTouched = !!st.touched; whatManual = !!st.manual; orderItem = st.item || '';
+  }
+  function planChanged() { syncWhat(); renderSummary(); saveState(); }
+
+  /* כפתורי "הצעת מחיר" ו"שליחה במייל" בכל האתר: מה מזמינים, ואיזה מוצר */
+  function applyOrder(o) {
+    if (!req || !o) return;
+    if (o.item) orderItem = o.item;
+    if (o.what || o.item) {   // מוצר בלי סוג מתאים (למשל מארז): בלי סימון, רק שם הפריט
+      $$('input[name="what"]', req).forEach(function (i) { i.checked = !!o.what && i.value === o.what; });
+      whatManual = true;
+    }
+    planChanged();
+  }
+  function orderFrom(a) {
+    var kind = a.getAttribute('data-order');
+    return { what: a.getAttribute('data-what') || (kind === 'cake' ? WHAT.cake : ''), item: a.getAttribute('data-item') || '' };
   }
   $$('[data-order]').forEach(function (a) {
     a.addEventListener('click', function () {
-      var kind = a.getAttribute('data-order');
-      applyOrder(kind);
-      try { sessionStorage.setItem('hakef-order', kind); } catch (e) {}
+      var o = orderFrom(a);
+      if (req) { applyOrder(o); return; }   // באותו עמוד
+      try { sessionStorage.setItem('hakef-order', JSON.stringify(o)); } catch (e) {}   // מעמוד אחר: נקלט כשמגיעים לטופס
     });
   });
-  try {
-    var pending = sessionStorage.getItem('hakef-order');
-    if (pending && $('#request-form')) { applyOrder(pending); sessionStorage.removeItem('hakef-order'); }
-  } catch (e) {}
+  if (req) {
+    restoreState();
+    try {
+      var pendingRaw = sessionStorage.getItem('hakef-order');
+      if (pendingRaw) {
+        sessionStorage.removeItem('hakef-order');
+        applyOrder(pendingRaw.charAt(0) === '{' ? JSON.parse(pendingRaw) : { what: pendingRaw === 'cake' ? WHAT.cake : '' });
+      }
+    } catch (e) {}
+    if (planForm) updatePlan();   // התוצאה לפי מה ששוחזר
+    planChanged();
+    $$('input[name="what"]', req).forEach(function (i) { i.addEventListener('change', function () { whatManual = true; saveState(); }); });
+    req.addEventListener('input', saveState);
+    var clr = $('[data-item-clear]', req);
+    if (clr) clr.addEventListener('click', function () { orderItem = ''; planChanged(); });
+  }
 
-  /* ---------- שליחת הבקשה: וואטסאפ (ובמייל כחלופה) ---------- */
-  var req = $('#request-form');
+  /* ---------- שליחת הבקשה: וואטסאפ, או במייל כחלופה. אותה הודעה בשתי הדרכים ---------- */
   function buildMessage() {
     var f = req.elements;
     var what = $$('input[name="what"]:checked', req).map(function (i) { return i.value; }).join(', ');
@@ -328,13 +418,16 @@
       '',
       'שם: ' + f.name.value.trim(),
       f.phone.value.trim() ? 'טלפון: ' + f.phone.value.trim() : '',
-      p.event ? 'סוג האירוע: ' + p.event : '',
+      orderItem ? 'מה שבחרתי באתר: ' + orderItem : '',
+      what ? 'מה מזמינים: ' + what : '',
+      planTouched && p.event ? 'סוג האירוע: ' + p.event : '',
       f.date.value ? 'תאריך: ' + f.date.value.split('-').reverse().join('.') : '',
       f.place.value.trim() ? 'מקום: ' + f.place.value.trim() : '',
-      what ? 'מה מזמינים: ' + what : '',
-      planTouched ? 'מספר אורחים: כ־' + (p.guests || '') : '',
-      planTouched ? 'תפקיד הבר: ' + (p.role || '') + ' | ' + (p.kosher || '') + ' | ' + (p.delivery || '') : '',
-      planTouched ? 'הערכה מהמתכנן: כ־' + (p.total || '') + ' יחידות (' + (p.parts || []).join('; ') + ')' + (p.cake ? ' + עוגה מרכזית' : '') : '',
+      planTouched ? 'מספר אורחים: כ־' + p.guests : '',
+      planTouched ? 'תפקיד הבר: ' + p.role : '',
+      planTouched ? 'חלבי או פרווה: ' + p.kosher : '',
+      planTouched ? 'אספקה: ' + p.delivery : '',
+      planTouched ? 'הערכה מהמתכנן: כ־' + p.total + ' יחידות (' + (p.parts || []).join('; ') + ')' + (p.cake ? ', ומומלצת עוגה מרכזית' : '') : '',
       f.notes.value.trim() ? 'הערות: ' + f.notes.value.trim() : ''
     ];
     return lines.filter(function (l, i) { return l !== '' || i === 1; }).join('\n');

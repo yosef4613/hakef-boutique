@@ -246,7 +246,7 @@ def layout(path, title, desc, body, extra_ld=(), og_img='og-image.jpg', preload=
 <header class="site-header" id="top">
   <div class="container site-header__row">
     <a class="brand" href="{root or './'}" aria-label="{SITE['name']} — דף הבית">
-      <img class="brand__logo" src="{root}assets/img/logo-light-120.webp" srcset="{root}assets/img/logo-light-140.webp 2x" width="133" height="120" alt="">
+      <img class="brand__logo" src="{root}assets/img/logo-light-120.webp" srcset="{root}assets/img/logo-light-140.webp 2x, {root}assets/img/logo-light-200.webp 3x" width="133" height="120" alt="">
       <span class="brand__text"><small>קייטרינג קינוחים<br>בוטיק</small></span>
     </a>
     <nav class="main-nav" aria-label="ניווט ראשי">
@@ -555,7 +555,8 @@ def build_bar_page(products):
     ev_html = '\n'.join(f'''<section class="event-block" id="{eid}" aria-labelledby="{eid}-t">
       <figure>{img(root, k, w, h, t, "(max-width: 900px) 92vw, 480px")}</figure>
       <div><h2 id="{eid}-t">{t}</h2>{"".join(f"<p>{esc(x)}</p>" for x in txt)}
-        <a class="text-link text-link--wa" href="{wa("שלום, אשמח להצעת מחיר ל" + t)}" target="_blank" rel="noopener" data-wa>לשאלה בוואטסאפ ←</a></div>
+        <a class="text-link text-link--wa" href="{wa("שלום, אשמח להצעת מחיר ל" + t)}" target="_blank" rel="noopener" data-wa>לשאלה בוואטסאפ ←</a>
+        <p class="micro">אין וואטסאפ? <a class="text-link" href="{root}#request-form" data-order="item" data-item="{esc(t)}" data-what="בר פטיפורים מעוצב">שליחת בקשה במייל</a></p></div>
     </section>''' for eid, t, k, w, h, txt in events)
     faq_items = [
         ('מה ההבדל בין בר קינוחים, בר מתוקים ושולחן קינוחים?', 'בפועל מדובר באותו רעיון: שולחן מעוצב שמרכז את הקינוחים של האירוע במקום אחד. אצלנו הוא כולל פטיפורים, קינוחים אישיים ועוגה מרכזית, ומותאם לצבעים ולטעמים שלכם.'),

@@ -257,3 +257,19 @@ function hakef_cat_img( array $cat ) {
 	return array( 'key' => $cat['img'], 'w' => $cat['w'], 'h' => $cat['h'], 'ws' => $cat['ws'] );
 }
 
+/* ------------------------------------------------------------------ מעבר לטופס הבקשה (בדף הבית) עם מה שנבחר */
+/** "מה מזמינים" בטופס לפי הקטגוריה (ריק: בלי סימון, רק שם הפריט) */
+function hakef_order_what( $cat_slug, $product_slug = '' ) {
+	if ( 'בר-לארוע' === $product_slug ) {
+		return 'בר פטיפורים מעוצב';
+	}
+	$map = array( 'עוגות' => 'עוגה מעוצבת', 'פטיפורים' => 'מגשי פטיפורים וקינוחים' );
+	return isset( $map[ $cat_slug ] ) ? $map[ $cat_slug ] : '';
+}
+
+/** קישור לטופס הבקשה, שמעביר אליו את שם הפריט ואת "מה מזמינים" (site.js) */
+function hakef_mail_order_link( $item, $what = '', $label = 'שליחת הבקשה במייל' ) {
+	return '<a class="text-link" href="' . esc_url( home_url( '/#request-form' ) ) . '" data-order="item" data-item="' . esc_attr( $item ) . '"'
+		. ( $what ? ' data-what="' . esc_attr( $what ) . '"' : '' ) . '>' . esc_html( $label ) . '</a>';
+}
+

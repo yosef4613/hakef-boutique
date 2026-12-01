@@ -24,7 +24,7 @@
 <link rel="preload" as="image" href="assets/img/hero-event-tall-800.webp" media="(max-width: 760px)">
 <link rel="preload" as="image" imagesrcset="assets/img/hero-event-800.webp 800w, assets/img/hero-event-1200.webp 1200w, assets/img/hero-event-1600.webp 1600w" imagesizes="100vw" media="(min-width: 761px)">
 <link rel="stylesheet" href="assets/css/fonts.css?v=5dffb2b5">
-<link rel="stylesheet" href="assets/css/site.css?v=a8840ccf">
+<link rel="stylesheet" href="assets/css/site.css?v=c9042a34">
 <script>
   /* העדפת תנועה: לפני הציור הראשון, כדי שלא יהיה הבהוב */
   (function () {
@@ -45,7 +45,7 @@
 <header class="site-header" id="top">
   <div class="container site-header__row">
     <a class="brand" href="./" aria-label="הכיף שבאפיה — דף הבית">
-      <img class="brand__logo" src="assets/img/logo-light-120.webp" srcset="assets/img/logo-light-140.webp 2x" width="133" height="120" alt="">
+      <img class="brand__logo" src="assets/img/logo-light-120.webp" srcset="assets/img/logo-light-140.webp 2x, assets/img/logo-light-200.webp 3x" width="133" height="120" alt="">
       <span class="brand__text"><small>קייטרינג קינוחים<br>בוטיק</small></span>
     </a>
     <nav class="main-nav" aria-label="ניווט ראשי">
@@ -168,7 +168,7 @@
   <section class="planner section" id="plan" aria-labelledby="plan-title">
     <div class="container">
       <header class="section-head">
-        <p class="eyebrow">מתכנן הבר</p>
+        <p class="eyebrow">שלב 1 מתוך 2 · מתכנן הבר</p>
         <h2 id="plan-title">כמה פטיפורים צריך לאירוע שלכם?</h2>
         <p class="section-head__text">ענו על כמה שאלות קצרות וקבלו הרכב בר מומלץ. אחר כך שולחים לנו, ומקבלים הצעת מחיר אישית.</p>
       </header>
@@ -239,7 +239,16 @@
 
       <!-- שלב 2: פרטים לשליחה -->
       <form class="request" id="request-form" novalidate aria-labelledby="request-title" toolname="request_quote" tooldescription="מכין בקשה להצעת מחיר לבר קינוחים, פטיפורים או עוגה, ופותח הודעת וואטסאפ מוכנה לעסק. הלקוח לוחץ שליחה בעצמו.">
-        <h3 id="request-title" class="request__title">שלב אחרון: לאן לשלוח את ההצעה?</h3>
+        <p class="eyebrow">שלב 2 מתוך 2</p>
+        <h3 id="request-title" class="request__title">לאן לשלוח את ההצעה?</h3>
+        <div class="request__plan" data-plan-summary>
+          <p class="request__item" data-item-line hidden>מה שבחרתם באתר: <strong data-item-name></strong> <button class="request__x" type="button" data-item-clear>הסרה</button></p>
+          <p class="request__plan-empty" data-plan-empty>עוד לא מילאתם את המתכנן בשלב 1. זה לא חובה, אבל זה עוזר לנו להציע מחיר מדויק. <a class="text-link" href="#plan">למתכנן</a></p>
+          <div data-plan-filled hidden>
+            <p class="request__plan-title">מה בחרתם במתכנן <a class="text-link" href="#plan">שינוי</a></p>
+            <ul class="request__plan-list" data-plan-list></ul>
+          </div>
+        </div>
         <fieldset class="field request__what">
           <legend>מה מזמינים?</legend>
           <div class="chips">
@@ -514,6 +523,6 @@
   <a class="btn btn--primary" href="#plan" data-order="bar" tabindex="-1">קבלו הצעת מחיר <span aria-hidden="true">←</span></a>
 </div>
 
-<script src="assets/js/site.js?v=83aa5d7e" defer></script>
+<script src="assets/js/site.js?v=005d4641" defer></script>
 </body>
 </html>

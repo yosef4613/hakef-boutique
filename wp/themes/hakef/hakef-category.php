@@ -23,6 +23,7 @@ $head = '  <header class="page-head container">' . "\n"
 	. '    <h1>' . esc_html( $cat['h1'] ) . "</h1>\n"
 	. '    <div class="page-head__intro">' . implode( '', array_map( function ( $t ) { return '<p>' . esc_html( $t ) . '</p>'; }, $cat['intro'] ) ) . "</div>\n"
 	. '    <a class="btn btn--primary" href="' . esc_url( hakef_wa( $msg ) ) . '" target="_blank" rel="noopener" data-wa>' . hakef_wa_icon() . " לקבלת הצעת מחיר בוואטסאפ</a>\n"
+	. '    <p class="micro page-head__alt">אין וואטסאפ? ' . hakef_mail_order_link( $cat['name'], hakef_order_what( $cat['slug'] ) ) . "</p>\n"
 	. '  </header>';
 
 hakef_set_head( array(

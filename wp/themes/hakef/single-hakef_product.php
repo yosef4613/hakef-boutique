@@ -56,7 +56,8 @@ echo $crumbs; // phpcs:ignore WordPress.Security.EscapeOutput -- נבנה עם e
       <?php echo hakef_price_html( $p, 'product__price', 'המחיר הסופי לפי העיצוב, הגודל והכמות' ); // phpcs:ignore ?>
       <div class="product__cta">
         <a class="btn btn--primary" href="<?php echo esc_url( hakef_wa( $msg ) ); ?>" target="_blank" rel="noopener" data-wa><?php echo hakef_wa_icon(); // phpcs:ignore ?> לקבלת הצעת מחיר בוואטסאפ</a>
-        <p class="micro">מענה מהיר יותר בוואטסאפ · או <a class="text-link" href="<?php echo esc_url( home_url( '/#plan' ) ); ?>">תכננו בר קינוחים שלם במתכנן</a></p>
+        <p class="micro">מענה מהיר יותר בוואטסאפ. אין וואטסאפ? <?php echo hakef_mail_order_link( $p['name'], hakef_order_what( $cat['slug'], $p['slug'] ) ); // phpcs:ignore ?></p>
+        <p class="micro">רוצים בר שלם? <a class="text-link" href="<?php echo esc_url( home_url( '/#plan' ) ); ?>" data-order="bar">תכננו אותו במתכנן הבר</a></p>
       </div>
       <div class="product__desc"><?php foreach ( $p['desc'] as $para ) { echo '<p>' . esc_html( $para ) . '</p>'; } ?></div>
       <ul class="ticks" aria-label="פרטים">
