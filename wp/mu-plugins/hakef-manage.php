@@ -272,6 +272,7 @@ function hakef_m_notice() {
 		'order-done'  => array( 'ההזמנה סומנה כטופלה.', 'ok' ),
 		'order-new'   => array( 'ההזמנה חזרה לרשימת החדשות.', 'ok' ),
 		'order-gone'  => array( 'ההזמנה נמחקה.', 'ok' ),
+		'notify-saved' => array( 'נשמר. מעכשיו המייל על הזמנה חדשה יישלח למי שסימנתם.', 'ok' ),
 		'no-title'    => array( 'חסר שם. כתבו שם ונסו שוב.', 'error' ),
 		'no-cat'      => array( 'צריך לבחור קטגוריה.', 'error' ),
 		'photo-error' => array( 'הפרטים נשמרו, אבל התמונה לא הועלתה. נסו תמונה אחרת, או קובץ JPG.', 'error' ),
@@ -396,6 +397,7 @@ function hakef_m_tab_orders() {
 		$chips .= '<a class="m-chip' . ( $k === $view ? ' is-on' : '' ) . '" href="' . esc_url( hakef_m_url( 'orders', array( 'view' => $k ) ) ) . '"' . ( $k === $view ? ' aria-current="page"' : '' ) . '>' . esc_html( $l ) . '</a>';
 	}
 	$html = '<h1 class="m-h1">הזמנות מהאתר</h1><p class="m-sub">בקשות להצעת מחיר שנשלחו בטופס באתר. בקשות בוואטסאפ מגיעות ישירות לוואטסאפ.</p>'
+		. hakef_m_notify_box()
 		. '<nav class="m-chips" aria-label="סינון">' . $chips . '</nav>';
 	if ( ! $posts ) {
 		return $html . '<p class="m-empty">' . ( 'new' === $view ? 'אין הזמנות חדשות. כל הכבוד!' : 'אין כאן הזמנות.' ) . '</p>';
@@ -422,6 +424,28 @@ function hakef_m_tab_orders() {
 			. '</div></li>';
 	}
 	return $html . '</ul>';
+}
+
+/** מי מקבל מייל על כל הזמנה חדשה (רק מנהלים יכולים לשנות) */
+function hakef_m_notify_box() {
+	if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'hakef_order_recipients' ) ) {
+		return '';
+	}
+	$on    = hakef_order_recipients();
+	$names = array();
+	$boxes = '';
+	foreach ( hakef_order_admins() as $u ) {
+		$checked = in_array( strtolower( $u->user_email ), $on, true );
+		if ( $checked ) {
+			$names[] = $u->first_name ? $u->first_name : $u->display_name;
+		}
+		$boxes .= '<label class="m-check"><input type="checkbox" name="notify[]" value="' . (int) $u->ID . '"' . checked( $checked, true, false ) . '> '
+			. esc_html( $u->display_name ) . ' <span class="m-muted" dir="ltr">' . esc_html( $u->user_email ) . '</span></label>';
+	}
+	return '<details class="m-card m-notify"><summary><strong>מייל על כל הזמנה חדשה</strong> <span class="m-muted">נשלח אל: ' . esc_html( $names ? implode( ', ', $names ) : 'תיבת העסק' ) . ' · שינוי</span></summary>'
+		. hakef_m_form_open( 'notify_save' )
+		. '<fieldset class="m-fieldset"><legend class="m-label">מי מקבל מייל כשמגיעה הזמנה מהטופס באתר?</legend><div class="m-checks m-checks--col">' . $boxes . '</div></fieldset>'
+		. '<button class="btn btn--primary" type="submit">שמירה</button></form></details>';
 }
 
 /* ---------------- תגובות */
@@ -647,6 +671,17 @@ function hakef_m_handle() {
 	}
 	$do = sanitize_key( hakef_m_post( 'do' ) );
 	$id = (int) hakef_m_post( 'id' );
+
+	/* מי מקבל מייל על הזמנה חדשה */
+	if ( 'notify_save' === $do ) {
+		if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'hakef_order_admins' ) ) {
+			hakef_m_back( 'orders', array( 'done' => 'denied' ) );
+		}
+		$admins = wp_list_pluck( hakef_order_admins(), 'ID' );
+		$ids    = array_values( array_intersect( array_map( 'intval', (array) hakef_m_post( 'notify' ) ), array_map( 'intval', $admins ) ) );
+		update_option( 'hakef_order_notify', $ids, false );
+		hakef_m_back( 'orders', array( 'done' => 'notify-saved' ) );
+	}
 
 	/* הזמנות */
 	if ( 0 === strpos( $do, 'order_' ) ) {

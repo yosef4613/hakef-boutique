@@ -220,3 +220,11 @@
 /* כשנפתח מהאייקון במסך הבית, אין צורך בהסבר איך להוסיף אותו */
 @media (display-mode: standalone) { .m-install { display: none !important; } }
 .m-photo__drop:not(.has-img) .m-photo__preview { aspect-ratio: auto; height: 140px; }
+
+/* מי מקבל מייל על הזמנה חדשה */
+.m-notify { padding: 14px 16px; }
+.m-notify summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-height: 32px; }
+.m-notify summary::-webkit-details-marker { display: none; }
+.m-notify[open] summary { margin-bottom: 8px; }
+.m-checks--col { flex-direction: column; gap: 2px; }
+.m-checks--col .m-check { align-items: center; flex-wrap: wrap; }

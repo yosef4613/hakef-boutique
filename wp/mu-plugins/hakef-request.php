@@ -5,8 +5,28 @@
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-/* לאן מגיעות הבקשות. אפשר לשנות כאן, או עם הפילטר hakef_request_to */
+/* תיבת העסק: מקבלת את ההזמנות אם אף מנהל לא סומן לקבל מייל */
 const HAKEF_REQUEST_TO = 'r0509153197@gmail.com';
+
+/** המנהלים באתר */
+function hakef_order_admins() {
+	return get_users( array( 'role' => 'administrator', 'orderby' => 'display_name' ) );
+}
+
+/** מי מקבל מייל על הזמנה חדשה: המנהלים שסומנו באזור הניהול (ברירת מחדל: כל המנהלים) */
+function hakef_order_recipients() {
+	$sel    = get_option( 'hakef_order_notify', null ); // null: עוד לא נבחר, כל המנהלים
+	$emails = array();
+	foreach ( hakef_order_admins() as $u ) {
+		if ( is_email( $u->user_email ) && ( ! is_array( $sel ) || in_array( (int) $u->ID, array_map( 'intval', $sel ), true ) ) ) {
+			$emails[] = strtolower( $u->user_email );
+		}
+	}
+	if ( ! $emails ) {
+		$emails[] = HAKEF_REQUEST_TO;
+	}
+	return array_values( array_unique( (array) apply_filters( 'hakef_request_to', $emails ) ) );
+}
 
 /* ------------------------------------------------------------------ ההזמנות (לא ציבוריות) */
 add_action( 'init', function () {
@@ -136,7 +156,7 @@ function hakef_request_handle( WP_REST_Request $r ) {
 	$wa  = preg_replace( '/^0/', '972', $digits );
 	$e   = static function ( $s ) { return esc_html( $s ); };
 	$html = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#2a1a1f">'
-		. '<h2 style="margin:0 0 12px">בקשת הצעת מחיר מהאתר</h2>'
+		. '<h2 style="margin:0 0 12px">הזמנה חדשה באתר</h2>'
 		. '<p style="margin:0 0 4px"><b>שם:</b> ' . $e( $name ) . '</p>'
 		. '<p style="margin:0 0 4px"><b>טלפון:</b> <a href="tel:' . esc_attr( $tel ) . '" style="color:#7a1f3d;font-weight:700">' . $e( $phone ) . '</a>'
 		. ' · <a href="https://wa.me/' . esc_attr( $wa ) . '" style="color:#1a7f37">לפתוח וואטסאפ עם הלקוח</a></p>'
@@ -145,8 +165,11 @@ function hakef_request_handle( WP_REST_Request $r ) {
 		. '<p style="margin-top:12px;color:#777;font-size:13px">הלקוח בחר לשלוח במייל ולא בוואטסאפ, כדאי לחזור אליו בטלפון.</p>'
 		. ( $order_id && function_exists( 'hakef_m_url' ) ? '<p style="margin-top:16px"><a href="' . esc_url( hakef_m_url( 'orders' ) ) . '" style="color:#7a1f3d;font-weight:700">לכל ההזמנות באזור הניהול</a></p>' : '' )
 		. '</div>';
-	$to = apply_filters( 'hakef_request_to', HAKEF_REQUEST_TO );
-	$ok = wp_mail( $to, 'בקשת הצעת מחיר מהאתר: ' . $name, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+	// מייל נפרד לכל מנהל (בלי לחשוף את הכתובות אחד לשני)
+	$ok = false;
+	foreach ( hakef_order_recipients() as $to ) {
+		$ok = wp_mail( $to, 'הזמנה חדשה באתר: ' . $name, $html, array( 'Content-Type: text/html; charset=UTF-8' ) ) || $ok;
+	}
 	// גם אם המייל לא יצא, הבקשה שמורה באזור הניהול
 	return ( $ok || $order_id ) ? array( 'ok' => true ) : new WP_REST_Response( array( 'ok' => false, 'error' => 'mail' ), 502 );
 }
