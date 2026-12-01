@@ -1,5 +1,5 @@
 # הכיף שבאפיה: נוצר אוטומטית על ידי build/build.py
-# האתר עצמו הוא קבצים סטטיים. וורדפרס נשאר רק לממשק הניהול ולעמודי המתכונים.
+# האתר עצמו הוא קבצים סטטיים. וורדפרס מציג את המתכונים, המוצרים (מוצר, קטגוריה, כל המוצרים, מחירון) ואזור הניהול.
 Options -MultiViews
 DirectoryIndex index.html index.php
 ErrorDocument 404 /404.html
@@ -21,6 +21,9 @@ RewriteCond %{REQUEST_FILENAME}/index.md -f
 RewriteRule ^(.+?)/?$ /$1/index.md [L]
 # שרת MCP לסוכנים (קריאה בלבד), דרך וורדפרס
 RewriteRule ^mcp/?$ /index.php?rest_route=/hakef/v1/mcp [QSA,L]
+# llms.txt וקטלוג המוצרים: מוורדפרס, עם המוצרים העדכניים (הקבצים הסטטיים הם הבסיס שוורדפרס משלים)
+RewriteRule ^llms\.txt$ /index.php?hakef_agent=llms [L]
+RewriteRule ^assets/data/catalog\.json$ /index.php?hakef_agent=catalog [L]
 # כתובות ישנות
 RewriteRule ^product-category/(כללי|שוקולד|קרמים-ומליות|קישוטים-אכילים)/?.*$ /shop/ [R=301,L,NE]
 RewriteRule ^product-category/עוגות/(עוגות-בהזמנה|עוגות-מוס)/?$ /product-category/%D7%A2%D7%95%D7%92%D7%95%D7%AA/ [R=301,L,NE]

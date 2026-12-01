@@ -22,6 +22,8 @@ IMG_DIR = os.path.join(SRC_SITE, 'assets', 'img')
 PRODUCTION = '--production' in sys.argv
 OUT = os.path.abspath(sys.argv[sys.argv.index('--out') + 1]) if '--out' in sys.argv else SRC_SITE
 TODAY = datetime.date.today().isoformat()
+# תאריך העדכון של מדיניות הפרטיות והצהרת הנגישות. משנים אותו רק כשהתוכן שלהן משתנה
+LEGAL_UPDATED = '2026-12-01'
 
 SITE = {
     'name': 'הכיף שבאפיה',
@@ -253,7 +255,7 @@ def layout(path, title, desc, body, extra_ld=(), og_img='og-image.jpg', preload=
       </ul>
     </nav>
     <div class="site-header__tools">
-      <a class="header-admin" href="/wp-admin/" data-admin hidden>אזור ניהול</a>
+      <a class="header-admin" href="/ניהול/" data-admin hidden>אזור ניהול</a>
       {login_link}<a class="header-cta" href="{plan}" data-order="bar">הצעת מחיר</a>
       <a class="icon-link" href="{wa()}" target="_blank" rel="noopener" aria-label="שליחת הודעה בוואטסאפ" data-wa>{WA_ICON}</a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-list" data-menu-btn>
@@ -688,13 +690,14 @@ def build_static_pages():
     </ul>
     <h2>נתקלתם בבעיה?</h2>
     <p>אם משהו באתר לא נגיש לכם, נשמח לשמוע ולתקן: וואטסאפ או טלפון <a class="text-link" href="tel:{SITE["tel"]}" dir="ltr">{SITE["phone"]}</a>, או מייל <a class="text-link" href="mailto:{SITE["email"]}">{SITE["email"]}</a>.</p>
-    <p class="micro">עדכון אחרון: {TODAY}</p>''', 'הצהרת נגישות', mobile_cta=False)
+    <p class="micro">עדכון אחרון: {LEGAL_UPDATED}</p>''', 'הצהרת נגישות', mobile_cta=False)
 
     simple_page('privacy-policy-1/', 'מדיניות פרטיות | הכיף שבאפיה',
                 'מדיניות הפרטיות של אתר הכיף שבאפיה: אילו פרטים נאספים, למה, איפה הם נשמרים ואיך פונים אלינו בכל שאלה.',
                 'מדיניות פרטיות', 'פרטיות', f'''
     <h2>בקשה להצעת מחיר</h2>
-    <p>כשאתם שולחים בקשה להצעת מחיר, הפרטים שמילאתם נפתחים כהודעה באפליקציית וואטסאפ או המייל שלכם, ונשלחים אלינו רק כשאתם לוחצים "שליחה". האתר עצמו לא שומר אותם.</p>
+    <p>כשאתם שולחים בקשה להצעת מחיר בוואטסאפ, ההודעה נפתחת אצלכם ונשלחת אלינו רק כשאתם לוחצים "שליחה".</p>
+    <p>כשאתם שולחים בקשה בטופס שבאתר, נשלחים אלינו השם, הטלפון והבקשה. הם נשמרים במערכת האתר, רק כדי שנוכל לחזור אליכם ולטפל בהזמנה, ונמחקים אוטומטית אחרי שנתיים. אפשר לבקש למחוק אותם קודם.</p>
     <h2>תגובות למתכונים</h2>
     <p>כשאתם מגיבים למתכון, נשמרים באתר השם, המייל והתגובה, וגם כתובת ה־IP וסוג הדפדפן לצורך סינון ספאם. השם והתגובה מתפרסמים מתחת למתכון אחרי אישור. המייל לא מתפרסם.</p>
     <h2>רשימת התפוצה</h2>
@@ -707,7 +710,7 @@ def build_static_pages():
     <p>האתר שומר בדפדפן שלכם העדפה אחת בלבד: האם להפעיל אנימציות. היא נשארת במכשיר שלכם ואינה נשלחת אלינו.</p>
     <h2>עיון, תיקון ומחיקה</h2>
     <p>אפשר לבקש לעיין בפרטים שלכם, לתקן אותם או למחוק אותם, במייל: <a class="text-link" href="mailto:{SITE["email"]}">{SITE["email"]}</a>.</p>
-    <p class="micro">עדכון אחרון: {TODAY}</p>''', 'מדיניות פרטיות', mobile_cta=False)
+    <p class="micro">עדכון אחרון: {LEGAL_UPDATED}</p>''', 'מדיניות פרטיות', mobile_cta=False)
 
 
 def build_404():
@@ -753,7 +756,7 @@ def build_htaccess():
     ] + [(f'{o}/?', f'מתכונים/{r["slug"]}/') for r in recipes for o in r['old']] \
       + [(f'product/{s}/?', 'shop/') for s in raw_products]
     lines = ['# הכיף שבאפיה: נוצר אוטומטית על ידי build/build.py',
-             '# האתר עצמו הוא קבצים סטטיים. וורדפרס נשאר רק לממשק הניהול ולעמודי המתכונים.',
+             '# האתר עצמו הוא קבצים סטטיים. וורדפרס מציג את המתכונים, המוצרים (מוצר, קטגוריה, כל המוצרים, מחירון) ואזור הניהול.',
              'Options -MultiViews', 'DirectoryIndex index.html index.php',
              'ErrorDocument 404 /404.html', 'RewriteEngine On', 'RewriteBase /',
              '# HTTPS ובלי www', 'RewriteCond %{HTTPS} !=on [OR]', 'RewriteCond %{HTTP_HOST} ^www\\. [NC]',
@@ -764,6 +767,9 @@ def build_htaccess():
              'RewriteCond %{HTTP_ACCEPT} text/markdown [NC]', 'RewriteCond %{REQUEST_FILENAME} -d', 'RewriteCond %{REQUEST_FILENAME}/index.md -f',
              'RewriteRule ^(.+?)/?$ /$1/index.md [L]',
              '# שרת MCP לסוכנים (קריאה בלבד), דרך וורדפרס', 'RewriteRule ^mcp/?$ /index.php?rest_route=/hakef/v1/mcp [QSA,L]',
+             '# llms.txt וקטלוג המוצרים: מוורדפרס, עם המוצרים העדכניים (הקבצים הסטטיים הם הבסיס שוורדפרס משלים)',
+             'RewriteRule ^llms\\.txt$ /index.php?hakef_agent=llms [L]',
+             'RewriteRule ^assets/data/catalog\\.json$ /index.php?hakef_agent=catalog [L]',
              '# כתובות ישנות']
     for src, dst in rules:
         lines.append(f'RewriteRule ^{src}$ /{urllib.parse.quote(dst)} [R=301,L,NE]')  # יעד מקודד, כדי שכותרת Location תהיה ASCII תקני
@@ -815,6 +821,9 @@ def build_wp_theme():
     doc = doc.replace('<body>', '<body <?php body_class(); ?>>\n<?php wp_body_open(); ?>', 1)
     doc = doc.replace('</body>', '<?php wp_footer(); ?>\n</body>', 1)
     top, bottom = doc.split('%%BODY%%')
+    # הכפתור התחתון בטלפון: בעמוד מוצר הוא מוביל לוואטסאפ עם שם המוצר (ראו hakef_mobile_cta בתבנית)
+    bottom, n_cta = re.subn(r'<div class="mobile-cta".*?</div>', '<?php hakef_mobile_cta(); ?>', bottom, count=1, flags=re.S)
+    assert n_cta == 1
     theme = os.path.join(ROOT, 'wp', 'themes', 'hakef')
     note = '<?php /* נוצר אוטומטית על ידי build/build.py. לא לערוך ידנית. */ defined( \'ABSPATH\' ) || exit; ?>\n'
     open(os.path.join(theme, 'header.php'), 'w', encoding='utf-8').write(note + top)
@@ -823,6 +832,42 @@ def build_wp_theme():
     os.makedirs(seed, exist_ok=True)
     import shutil
     shutil.copy(os.path.join(ROOT, 'build', 'data', 'recipes.json'), os.path.join(seed, 'recipes.json'))
+    write_wp_catalog_data(theme, seed)
+
+
+def php_literal(v, indent=1):
+    """ערך פייתון כביטוי PHP (מערכים, מחרוזות, מספרים)."""
+    pad = '\t' * indent
+    if isinstance(v, dict):
+        items = ',\n'.join(f"{pad}{php_literal(k)} => {php_literal(x, indent + 1)}" for k, x in v.items())
+        return 'array(\n' + items + '\n' + '\t' * (indent - 1) + ')'
+    if isinstance(v, (list, tuple)):
+        if not v:
+            return 'array()'
+        items = ',\n'.join(f'{pad}{php_literal(x, indent + 1)}' for x in v)
+        return 'array(\n' + items + '\n' + '\t' * (indent - 1) + ')'
+    if isinstance(v, bool):
+        return 'true' if v else 'false'
+    if v is None:
+        return 'null'
+    if isinstance(v, (int, float)):
+        return str(v)
+    return "'" + str(v).replace('\\', '\\\\').replace("'", "\\'") + "'"
+
+
+def write_wp_catalog_data(theme, seed):
+    """הקטגוריות ושאלות נפוצות לתבנית (מקור אחד: הקובץ הזה), והמוצרים לייבוא הראשוני בוורדפרס."""
+    cats = [dict(c, ws=widths(c['img'])) for c in CATEGORIES]
+    data = {'area': SITE['area'], 'categories': cats, 'faq': [list(x) for x in FAQ_GENERAL],
+            'imgs': {k: widths(k) for k in ['hero-petitfours']}}
+    php = ("<?php\n/* נוצר אוטומטית על ידי build/build.py (CATEGORIES, FAQ_GENERAL). לא לערוך ידנית. */\n"
+           "defined( 'ABSPATH' ) || exit;\n\n"
+           "function hakef_catalog_data() {\n\treturn " + php_literal(data, 2) + ";\n}\n")
+    open(os.path.join(theme, 'catalog-data.php'), 'w', encoding='utf-8').write(php)
+    products = json.load(open(os.path.join(ROOT, 'build', 'data', 'products.json'), encoding='utf-8'))
+    for x in products:
+        x['ws'] = widths(x['img'])
+    json.dump(products, open(os.path.join(seed, 'products.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
 
 # ---------------------------------------------------------------- מתכונים בתצוגה המקדימה (באתר האמיתי וורדפרס מציג אותם)
@@ -948,13 +993,22 @@ def build_recipes_preview():
 def main():
     products = json.load(open(os.path.join(ROOT, 'build', 'data', 'products.json'), encoding='utf-8'))
     build_home(products)
-    build_shop(products)
-    for c in CATEGORIES:
-        build_category(c, products)
-    for p in products:
-        build_product(p, products)
+    if PRODUCTION:
+        # באתר האמיתי המוצרים חיים בוורדפרס, כדי שאפשר יהיה להוסיף ולעדכן אותם מאזור הניהול (/ניהול/).
+        # אסור להעלות עמודים סטטיים לכתובות האלה: קובץ קיים מסתיר את העמוד של וורדפרס.
+        for path in ['shop/', 'prices/'] + [f'product-category/{c["slug"]}/' for c in CATEGORIES]:
+            PAGES_FOR_SITEMAP.append(abs_url(path))
+        import shutil
+        for d in ['shop', 'prices', 'product', 'product-category']:   # שאריות מבנייה קודמת
+            shutil.rmtree(os.path.join(OUT, d), ignore_errors=True)
+    else:
+        build_shop(products)
+        for c in CATEGORIES:
+            build_category(c, products)
+        for p in products:
+            build_product(p, products)
+        build_prices_page(products)
     build_bar_page(products)
-    build_prices_page(products)
     build_static_pages()
     build_404()
     if not PRODUCTION:

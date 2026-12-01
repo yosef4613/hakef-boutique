@@ -208,7 +208,7 @@ function hakef_g_me() {
 		'name'      => $u->display_name,
 		'first'     => $u->first_name ? $u->first_name : $u->display_name,
 		'manager'   => hakef_g_is_manager( $u ),
-		'admin_url' => admin_url( hakef_g_is_manager( $u ) && user_can( $u, 'edit_recipes' ) ? 'edit.php?post_type=recipe' : '' ),
+		'admin_url' => function_exists( 'hakef_m_url' ) ? hakef_m_url() : admin_url(), // אזור הניהול הפשוט (hakef-manage.php)
 		'logout'    => wp_logout_url( home_url( '/' ) ),
 	) );
 }

@@ -1,13 +1,88 @@
 <?php
 /**
  * Plugin Name: הכיף שבאפיה: בקשת הצעת מחיר במייל
- * Description: הבקשה מהאתר נשלחת ישירות למייל של העסק, כחלופה לוואטסאפ (למי שאין לו וואטסאפ, או שהוא חסום אצלו).
+ * Description: הבקשה מהאתר נשלחת ישירות למייל של העסק, כחלופה לוואטסאפ (למי שאין לו וואטסאפ, או שהוא חסום אצלו). כל בקשה נשמרת גם כהזמנה (hakef_order), שרואים ומטפלים בה באזור הניהול (/ניהול/). הזמנות נמחקות אוטומטית אחרי שנתיים.
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 /* לאן מגיעות הבקשות. אפשר לשנות כאן, או עם הפילטר hakef_request_to */
 const HAKEF_REQUEST_TO = 'r0509153197@gmail.com';
 
+/* ------------------------------------------------------------------ ההזמנות (לא ציבוריות) */
+add_action( 'init', function () {
+	register_post_type( 'hakef_order', array(
+		'labels'          => array(
+			'name'          => 'הזמנות מהאתר',
+			'singular_name' => 'הזמנה',
+			'menu_name'     => 'הזמנות מהאתר',
+			'all_items'     => 'הזמנות מהאתר',
+			'not_found'     => 'עדיין אין הזמנות',
+		),
+		'public'          => false,
+		'show_ui'         => true,
+		'show_in_menu'    => true,
+		'show_in_rest'    => false,
+		'menu_position'   => 3,
+		'menu_icon'       => 'dashicons-clipboard',
+		'supports'        => array( 'title' ),
+		'rewrite'         => false,
+		'query_var'       => false,
+		'capability_type' => 'post',
+		'map_meta_cap'    => true,
+		'capabilities'    => array( 'create_posts' => 'do_not_allow' ), // נוצרות רק מהטופס באתר
+	) );
+} );
+
+/** הזמנה כמערך פשוט */
+function hakef_order( $post ) {
+	$post = get_post( $post );
+	if ( ! $post || 'hakef_order' !== $post->post_type ) {
+		return null;
+	}
+	$m = function ( $k ) use ( $post ) { return (string) get_post_meta( $post->ID, '_ho_' . $k, true ); };
+	return array(
+		'id'      => $post->ID,
+		'date'    => $post->post_date,
+		'name'    => $m( 'name' ),
+		'phone'   => $m( 'phone' ),
+		'message' => $m( 'message' ),
+		'page'    => $m( 'page' ),
+		'status'  => 'done' === $m( 'status' ) ? 'done' : 'new',
+	);
+}
+
+function hakef_orders_count( $status = 'new' ) {
+	$q = new WP_Query( array(
+		'post_type'      => 'hakef_order',
+		'post_status'    => 'private',
+		'posts_per_page' => 1,
+		'fields'         => 'ids',
+		'meta_key'       => '_ho_status', // phpcs:ignore WordPress.DB.SlowDBQuery
+		'meta_value'     => $status,      // phpcs:ignore WordPress.DB.SlowDBQuery
+	) );
+	return (int) $q->found_posts;
+}
+
+/* מחיקה אוטומטית של הזמנות בנות יותר משנתיים (כמו שכתוב במדיניות הפרטיות) */
+add_action( 'init', function () {
+	if ( ! wp_next_scheduled( 'hakef_orders_cleanup' ) ) {
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'hakef_orders_cleanup' );
+	}
+} );
+add_action( 'hakef_orders_cleanup', function () {
+	$old = get_posts( array(
+		'post_type'   => 'hakef_order',
+		'post_status' => 'any',
+		'numberposts' => 100,
+		'fields'      => 'ids',
+		'date_query'  => array( array( 'before' => '2 years ago' ) ),
+	) );
+	foreach ( $old as $id ) {
+		wp_delete_post( $id, true );
+	}
+} );
+
+/* ------------------------------------------------------------------ קבלת הבקשה מהטופס */
 add_action( 'rest_api_init', function () {
 	register_rest_route( 'hakef/v1', '/request', array(
 		'methods'             => 'POST',
@@ -43,6 +118,20 @@ function hakef_request_handle( WP_REST_Request $r ) {
 	if ( $n >= 5 ) return new WP_REST_Response( array( 'ok' => false, 'error' => 'rate' ), 429 );
 	set_transient( $key, $n + 1, 10 * MINUTE_IN_SECONDS );
 
+	/* שמירה כהזמנה, כדי שתופיע באזור הניהול גם אם המייל לא הגיע */
+	$order_id = wp_insert_post( array(
+		'post_type'   => 'hakef_order',
+		'post_status' => 'private',
+		'post_title'  => $name . ' · ' . $phone,
+	) );
+	if ( $order_id && ! is_wp_error( $order_id ) ) {
+		foreach ( array( 'name' => $name, 'phone' => $phone, 'message' => $msg, 'page' => $page, 'status' => 'new' ) as $k => $v ) {
+			update_post_meta( $order_id, '_ho_' . $k, $v );
+		}
+	} else {
+		$order_id = 0;
+	}
+
 	$tel = preg_replace( '/[^\d+]/', '', $phone );
 	$wa  = preg_replace( '/^0/', '972', $digits );
 	$e   = static function ( $s ) { return esc_html( $s ); };
@@ -53,8 +142,11 @@ function hakef_request_handle( WP_REST_Request $r ) {
 		. ' · <a href="https://wa.me/' . esc_attr( $wa ) . '" style="color:#1a7f37">לפתוח וואטסאפ עם הלקוח</a></p>'
 		. '<div style="margin-top:14px;padding:14px 16px;background:#fbf3f5;border-radius:10px;white-space:pre-wrap">' . $e( $msg ) . '</div>'
 		. ( $page ? '<p style="margin-top:12px;color:#777;font-size:13px">נשלח מהעמוד: ' . $e( $page ) . '</p>' : '' )
-		. '<p style="margin-top:12px;color:#777;font-size:13px">הלקוח בחר לשלוח במייל ולא בוואטסאפ, כדאי לחזור אליו בטלפון.</p></div>';
+		. '<p style="margin-top:12px;color:#777;font-size:13px">הלקוח בחר לשלוח במייל ולא בוואטסאפ, כדאי לחזור אליו בטלפון.</p>'
+		. ( $order_id && function_exists( 'hakef_m_url' ) ? '<p style="margin-top:16px"><a href="' . esc_url( hakef_m_url( 'orders' ) ) . '" style="color:#7a1f3d;font-weight:700">לכל ההזמנות באזור הניהול</a></p>' : '' )
+		. '</div>';
 	$to = apply_filters( 'hakef_request_to', HAKEF_REQUEST_TO );
 	$ok = wp_mail( $to, 'בקשת הצעת מחיר מהאתר: ' . $name, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
-	return $ok ? array( 'ok' => true ) : new WP_REST_Response( array( 'ok' => false, 'error' => 'mail' ), 502 );
+	// גם אם המייל לא יצא, הבקשה שמורה באזור הניהול
+	return ( $ok || $order_id ) ? array( 'ok' => true ) : new WP_REST_Response( array( 'ok' => false, 'error' => 'mail' ), 502 );
 }

@@ -4,7 +4,7 @@
  * Description: שרת MCP קטן בכתובת https://hakef.com/mcp (Streamable HTTP, בלי הרשמה). ארבעה כלים: פרטי העסק, מוצרים ומחירי התחלה, הערכת כמויות לבר קינוחים, והכנת נוסח בקשה להצעת מחיר. שום כלי לא שולח הודעה, לא שומר נתונים ולא משנה דבר באתר.
  * Version: 1.0.0
  *
- * הנתונים נקראים מ־/assets/data/catalog.json, שנבנה מ־build/build.py יחד עם שאר האתר.
+ * הנתונים: הקטלוג העדכני מוורדפרס (hakef_catalog_live), ואם אינו זמין, /assets/data/catalog.json מהבנייה.
  * כרטיס השרת: /.well-known/mcp/server-card.json
  */
 
@@ -40,6 +40,9 @@ function hakef_mcp_get() {
 
 function hakef_mcp_catalog() {
 	static $c = null;
+	if ( null === $c && function_exists( 'hakef_catalog_live' ) ) {
+		$c = hakef_catalog_live(); // המוצרים העדכניים מוורדפרס (hakef-products.php)
+	}
 	if ( null === $c ) {
 		$file = ABSPATH . 'assets/data/catalog.json';
 		$c    = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array(); // phpcs:ignore WordPress.WP.AlternativeFunctions

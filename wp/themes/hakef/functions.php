@@ -1,10 +1,13 @@
 <?php
 /**
- * הכיף שבאפיה: תבנית למתכונים בלבד.
- * הכותרת והתחתית (header.php / footer.php) נוצרות אוטומטית על ידי build/build.py, כדי שיהיו זהות לשאר האתר.
+ * הכיף שבאפיה: תבנית למתכונים ולמוצרים (שאר האתר סטטי).
+ * הכותרת והתחתית (header.php / footer.php) ונתוני הקטלוג (catalog-data.php) נוצרים אוטומטית על ידי build/build.py,
+ * כדי שיהיו זהים לשאר האתר.
  */
 
 defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/catalog-data.php';
 
 const HAKEF_SITE = array(
 	'name'  => 'הכיף שבאפיה',
@@ -36,9 +39,9 @@ add_action( 'wp_enqueue_scripts', function () {
 	}
 }, 100 );
 
-/* באתר הזה וורדפרס מציג רק מתכונים. כל כתובת אחרת שמגיעה אליו עוברת לדף הבית */
+/* באתר הזה וורדפרס מציג רק מתכונים ומוצרים. כל כתובת אחרת שמגיעה אליו עוברת לדף הבית */
 add_action( 'template_redirect', function () {
-	if ( is_singular( 'recipe' ) || is_post_type_archive( 'recipe' ) || is_404() || is_robots() ) {
+	if ( is_singular( array( 'recipe', 'hakef_product' ) ) || is_post_type_archive( 'recipe' ) || get_query_var( 'hakef_cat' ) || get_query_var( 'hakef_page' ) || is_404() || is_robots() ) {
 		return;
 	}
 	// דף הבית הוא קובץ סטטי (index.html). אם בכל זאת וורדפרס התבקש להציג אותו, מגישים את הקובץ, בלי הפניה במעגל.
@@ -149,8 +152,108 @@ function hakef_breadcrumbs( array $items ) {
 	);
 }
 
-function hakef_cta_band() {
-	return '<section class="cta-band"><div class="container cta-band__inner"><div><h2>אין זמן לאפות?</h2>'
-		. '<p>בר קינוחים, מגשי פטיפורים ועוגות מעוצבות לאירוע שלכם, טריים ובהזמנה אישית. ירושלים והסביבה.</p></div>'
-		. '<a class="btn btn--primary" href="' . esc_url( home_url( '/#plan' ) ) . '" data-order="bar">לתכנון הבר והצעת מחיר <span aria-hidden="true">←</span></a></div></section>';
+function hakef_cta_band( $title = 'אין זמן לאפות?', $text = 'בר קינוחים, מגשי פטיפורים ועוגות מעוצבות לאירוע שלכם, טריים ובהזמנה אישית. ירושלים והסביבה.', $label = 'לתכנון הבר והצעת מחיר' ) {
+	return '<section class="cta-band"><div class="container cta-band__inner"><div><h2>' . esc_html( $title ) . '</h2>'
+		. '<p>' . esc_html( $text ) . '</p></div>'
+		. '<a class="btn btn--primary" href="' . esc_url( home_url( '/#plan' ) ) . '" data-order="bar">' . esc_html( $label ) . ' <span aria-hidden="true">←</span></a></div></section>';
 }
+
+/* ------------------------------------------------------------------ עמודי המוצרים */
+add_filter( 'template_include', function ( $template ) {
+	if ( is_404() ) {
+		return $template;
+	}
+	$map = array( 'shop' => 'hakef-shop.php', 'prices' => 'hakef-prices.php' );
+	if ( get_query_var( 'hakef_cat' ) ) {
+		$t = locate_template( 'hakef-category.php' );
+	} elseif ( isset( $map[ get_query_var( 'hakef_page' ) ] ) ) {
+		$t = locate_template( $map[ get_query_var( 'hakef_page' ) ] );
+	}
+	return ! empty( $t ) ? $t : $template;
+} );
+
+/** הכפתור התחתון בטלפון (בתחתית). ברירת המחדל: מתכנן הבר. עמוד מוצר מגדיר וואטסאפ עם שם המוצר */
+function hakef_mobile_cta() {
+	$cta = isset( $GLOBALS['hakef_mobile_cta'] ) ? $GLOBALS['hakef_mobile_cta'] : null;
+	if ( $cta ) {
+		list( $href, $label, $is_wa ) = $cta;
+		echo '<div class="mobile-cta" data-mobile-cta aria-hidden="true">' . "\n"
+			. '  <a class="btn btn--primary" href="' . esc_url( $href ) . '"' . ( $is_wa ? ' target="_blank" rel="noopener" data-wa' : '' ) . ' tabindex="-1">'
+			. ( $is_wa ? hakef_wa_icon() . ' ' : '' ) . esc_html( $label ) . "</a>\n</div>";
+		return;
+	}
+	echo '<div class="mobile-cta" data-mobile-cta aria-hidden="true">' . "\n"
+		. '  <a class="btn btn--primary" href="/#plan" data-order="bar" tabindex="-1">קבלו הצעת מחיר <span aria-hidden="true">←</span></a>' . "\n</div>";
+}
+
+/** "החל מ" (מחיר מהמחירון). בלי נתוני מוצר לגוגל: הם דורשים משלוח, החזרות ומזהה מוצר */
+function hakef_price_html( array $p, $cls, $note = '' ) {
+	if ( ! $p['price_from'] ) {
+		return '';
+	}
+	return '<p class="' . esc_attr( $cls ) . '">החל מ־<strong>' . (int) $p['price_from'] . ' ₪</strong>' . ( $p['price_unit'] ? ' ' . esc_html( $p['price_unit'] ) : '' )
+		. ( $note ? ' <span class="product__price-note">· ' . esc_html( $note ) . '</span>' : '' ) . '</p>';
+}
+
+/** סוגריים בסוף השם (למשל "(24 יחידות)") לא נשברים באמצע השורה */
+function hakef_nowrap_paren( $name ) {
+	if ( preg_match( '/^(.*?)\s*(\([^()]*\))\s*$/u', $name, $m ) ) {
+		return esc_html( $m[1] ) . ' <span class="nowrap">' . esc_html( $m[2] ) . '</span>';
+	}
+	return esc_html( $name );
+}
+
+function hakef_product_card( array $p, $heading = 'h3' ) {
+	return '<article class="p-card">' . "\n" . '          <a href="' . esc_url( $p['url'] ) . '">' . "\n            "
+		. hakef_product_img( $p, '(max-width: 760px) 46vw, 290px' ) . "\n            "
+		. '<' . $heading . ' class="p-card__name">' . esc_html( $p['name'] ) . '</' . $heading . ">\n            "
+		. '<p class="p-card__text">' . esc_html( $p['short'] ) . '</p>' . hakef_price_html( $p, 'p-card__price' ) . "\n          </a>\n        </article>";
+}
+
+function hakef_product_grid( array $items, $heading = 'h3' ) {
+	return '<div class="p-grid">' . "\n        " . implode( "\n        ", array_map( function ( $p ) use ( $heading ) { return hakef_product_card( $p, $heading ); }, $items ) ) . "\n      </div>";
+}
+
+/** ראש עמוד בשלוש שכבות: צילום אמיתי ברקע, הטקסט באמצע, הכפתור בחזית */
+function hakef_page_band( array $img, $crumbs, $head_html ) {
+	return '<div class="page-band">' . "\n" . '  <figure class="page-band__back" aria-hidden="true">' . hakef_static_img( $img, '', '100vw', false ) . "</figure>\n  "
+		. $crumbs . "\n" . $head_html . "\n  </div>";
+}
+
+function hakef_faq_block( array $items, $heading = 'שאלות נפוצות' ) {
+	$det = '';
+	foreach ( $items as $qa ) {
+		$det .= '        <details><summary>' . esc_html( $qa[0] ) . '</summary><p>' . esc_html( $qa[1] ) . "</p></details>\n";
+	}
+	$html = '<section class="faq section" aria-labelledby="faq-title">' . "\n" . '    <div class="container faq__grid">' . "\n"
+		. '      <header class="section-head"><p class="eyebrow">שאלות נפוצות</p><h2 id="faq-title">' . esc_html( $heading ) . "</h2></header>\n"
+		. '      <div class="faq__list">' . "\n" . $det . "      </div>\n    </div>\n  </section>";
+	$ld = array(
+		'@context'   => 'https://schema.org',
+		'@type'      => 'FAQPage',
+		'mainEntity' => array_map( function ( $qa ) {
+			return array( '@type' => 'Question', 'name' => $qa[0], 'acceptedAnswer' => array( '@type' => 'Answer', 'text' => $qa[1] ) );
+		}, $items ),
+	);
+	return array( $html, $ld );
+}
+
+function hakef_item_list_ld( $name, array $items ) {
+	$list = array();
+	foreach ( array_values( $items ) as $i => $p ) {
+		$list[] = array( '@type' => 'ListItem', 'position' => $i + 1, 'url' => $p['url'], 'name' => $p['name'] );
+	}
+	return array( '@context' => 'https://schema.org', '@type' => 'ItemList', 'name' => $name, 'itemListElement' => $list );
+}
+
+/** כתובת תמונה סטטית אחת ברוחב עד 800 (לשיתוף) */
+function hakef_static_img_url( array $img ) {
+	$ws  = array_map( 'intval', (array) $img['ws'] );
+	$fit = array_filter( $ws, function ( $x ) { return $x <= 800; } );
+	return home_url( '/assets/img/' . rawurlencode( $img['key'] ) . '-' . ( $fit ? max( $fit ) : min( $ws ) ) . '.webp' );
+}
+
+function hakef_cat_img( array $cat ) {
+	return array( 'key' => $cat['img'], 'w' => $cat['w'], 'h' => $cat['h'], 'ws' => $cat['ws'] );
+}
+

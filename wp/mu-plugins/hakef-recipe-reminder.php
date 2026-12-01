@@ -85,7 +85,7 @@ function hakef_rr_wrap( $inner ) {
 
 function hakef_rr_send( $to ) {
 	$s     = hakef_rr_settings();
-	$new   = admin_url( 'post-new.php?post_type=recipe' );
+	$new   = function_exists( 'hakef_m_url' ) ? hakef_m_url( 'recipes', array( 'edit' => 'new' ) ) : admin_url( 'post-new.php?post_type=recipe' );
 	$set   = admin_url( 'edit.php?post_type=recipe&page=hakef-reminder' );
 	$count = (int) wp_count_posts( 'recipe' )->publish;
 	$p     = 'margin:0 0 14px;';
