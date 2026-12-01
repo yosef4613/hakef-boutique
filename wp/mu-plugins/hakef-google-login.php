@@ -78,6 +78,7 @@ function hakef_g_start( WP_REST_Request $r ) {
 	// מצב חתום בעוגייה: מגן מפני זיוף בקשה, ושומר לאן לחזור
 	$data = base64_encode( wp_json_encode( array( 's' => $state, 'r' => $back, 't' => time() ) ) );
 	setcookie( 'hakef_g_state', $data . '.' . hash_hmac( 'sha256', $data, wp_salt( 'auth' ) ), array( 'expires' => time() + 600, 'path' => '/wp-json/hakef/v1/google/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+	set_transient( 'hakef_g_st_' . $state, array( 's' => $state, 'r' => $back, 't' => time() ), 10 * MINUTE_IN_SECONDS );   // גיבוי בשרת, למקרה שהעוגייה לא חוזרת
 	$url = add_query_arg( array(
 		'client_id'     => rawurlencode( $s['client_id'] ),
 		'redirect_uri'  => rawurlencode( hakef_g_redirect_uri() ),
@@ -102,6 +103,15 @@ function hakef_g_callback( WP_REST_Request $r ) {
 		}
 	}
 	setcookie( 'hakef_g_state', '', array( 'expires' => time() - 3600, 'path' => '/wp-json/hakef/v1/google/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+	// אין עוגייה (למשל דפדפן אחר): המצב השמור בשרת, חד־פעמי
+	$given = preg_replace( '/[^A-Za-z0-9]/', '', (string) $r->get_param( 'state' ) );
+	$saved = $given ? get_transient( 'hakef_g_st_' . $given ) : false;
+	if ( $given ) {
+		delete_transient( 'hakef_g_st_' . $given );
+	}
+	if ( ( ! is_array( $st ) || empty( $st['s'] ) ) && is_array( $saved ) ) {
+		$st = $saved;
+	}
 	if ( is_array( $st ) && ! empty( $st['r'] ) ) {
 		$back = $st['r'];
 	}
