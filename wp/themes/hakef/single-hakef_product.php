@@ -10,19 +10,20 @@ $area = hakef_catalog()['area'];
 
 list( $crumbs, $crumbs_ld ) = hakef_breadcrumbs( array( array( $cat['name'], hakef_cat_url( $cat['slug'] ) ), array( $p['name'], null ) ) );
 
-// מוצרים קשורים: מאותה קטגוריה, ואם חסר, מהמומלצים
-$all     = hakef_products();
-$related = array();
-foreach ( $all as $x ) {
-	if ( count( $related ) < 4 && $x['id'] !== $p['id'] && in_array( $cat['slug'], $x['cats'], true ) ) {
-		$related[] = $x;
+// מוצרים קשורים: קודם עם תגיות משותפות ומאותה קטגוריה, ואם חסר, מהמומלצים
+$all    = hakef_products();
+$scored = array();
+foreach ( $all as $i => $x ) {
+	if ( $x['id'] === $p['id'] ) {
+		continue;
+	}
+	$score = 2 * count( array_intersect( $p['tags'], $x['tags'] ) ) + ( in_array( $cat['slug'], $x['cats'], true ) ? 3 : 0 ) + ( $x['featured'] ? 1 : 0 );
+	if ( $score > 0 ) {
+		$scored[] = array( $score, $i, $x );
 	}
 }
-foreach ( $all as $x ) {
-	if ( count( $related ) < 4 && $x['id'] !== $p['id'] && $x['featured'] && ! in_array( $x['id'], wp_list_pluck( $related, 'id' ), true ) ) {
-		$related[] = $x;
-	}
-}
+usort( $scored, function ( $a, $b ) { return $b[0] - $a[0] ?: $a[1] - $b[1]; } );
+$related = array_slice( array_column( $scored, 2 ), 0, 4 );
 
 $msg = 'שלום, אשמח לקבל הצעת מחיר על: ' . $p['name'];
 // כותרת קצרה מספיק כדי שגוגל לא יקטע אותה (עד כ־62 תווים)
@@ -60,6 +61,9 @@ echo $crumbs; // phpcs:ignore WordPress.Security.EscapeOutput -- נבנה עם e
         <p class="micro">רוצים בר שלם? <a class="text-link" href="<?php echo esc_url( home_url( '/#plan' ) ); ?>" data-order="bar">תכננו אותו במתכנן הבר</a></p>
       </div>
       <div class="product__desc"><?php foreach ( $p['desc'] as $para ) { echo '<p>' . esc_html( $para ) . '</p>'; } ?></div>
+      <?php if ( $p['tags'] ) : ?>
+      <p class="product__tags"><span class="visually-hidden">תגיות: </span><?php foreach ( $p['tags'] as $t ) { echo '<a class="chip-link" href="' . esc_url( hakef_tag_url( $t ) ) . '">' . esc_html( $t ) . '</a> '; } // phpcs:ignore ?></p>
+      <?php endif; ?>
       <ul class="ticks" aria-label="פרטים">
         <li>בהזמנה אישית, <?php echo esc_html( hakef_lead_options()[ $p['lead'] ] ); ?></li><li>מוצרים בכשרות העדה החרדית, רובין ולנדאו</li><li><?php echo esc_html( $area ); ?></li>
       </ul>

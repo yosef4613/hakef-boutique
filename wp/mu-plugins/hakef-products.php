@@ -59,12 +59,77 @@ add_action( 'init', function () {
 }, 99 );
 
 /* ------------------------------------------------------------------ נתונים */
-function hakef_catalog() {
+function hakef_catalog( $fresh = false ) {
 	static $d = null;
-	if ( null === $d ) {
+	if ( null === $d || $fresh ) {
 		$d = function_exists( 'hakef_catalog_data' ) ? hakef_catalog_data() : array( 'area' => 'ירושלים והסביבה', 'categories' => array(), 'faq' => array(), 'imgs' => array() );
+		// קטגוריות שנוספו מאזור הניהול (מעבר לקבועות שבבנייה)
+		$base = $d['categories'] ? $d['categories'][0] : null;
+		foreach ( $d['categories'] as $c ) {
+			if ( 'פטיפורים' === $c['slug'] ) {
+				$base = $c;   // תמונת רקע לקטגוריה חדשה, עד שיהיו לה מוצרים עם תמונה סטטית
+			}
+		}
+		$have = wp_list_pluck( $d['categories'], 'slug' );
+		foreach ( (array) get_option( 'hakef_cats_extra', array() ) as $c ) {
+			if ( empty( $c['slug'] ) || empty( $c['name'] ) || in_array( $c['slug'], $have, true ) ) {
+				continue;
+			}
+			$c += array(
+				'h1'    => $c['name'] . ' בהזמנה אישית',
+				'title' => $c['name'] . ' בהזמנה אישית בירושלים | ' . ( defined( 'HAKEF_SITE' ) ? HAKEF_SITE['name'] : 'הכיף שבאפיה' ),
+				'meta'  => $c['name'] . ' בהזמנה אישית לאירועים, טריים מהמטבח של הכיף שבאפיה. ירושלים והסביבה.',
+				'card'  => $c['name'],
+				'intro' => array( $c['name'] . ' בהזמנה אישית לאירוע שלכם, בהכנה טרייה במטבח של הכיף שבאפיה.' ),
+			);
+			if ( empty( $c['img'] ) && $base ) {
+				foreach ( array( 'img', 'w', 'h', 'ws' ) as $k ) {
+					$c[ $k ] = $base[ $k ];
+				}
+			}
+			$c['extra']          = true;
+			$d['categories'][]   = $c;
+			$have[]              = $c['slug'];
+		}
 	}
 	return $d;
+}
+
+/** קטגוריה חדשה (מאזור הניהול). מחזיר את הכתובת שלה (slug). $texts: h1, meta, intro (נכתבים לבד, אם יש) */
+function hakef_cat_add( $name, array $texts = array() ) {
+	$name = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $name ) ) );
+	$name = mb_substr( $name, 0, 40 );
+	if ( '' === $name ) {
+		return '';
+	}
+	foreach ( hakef_cats() as $c ) {
+		if ( $c['name'] === $name || $c['slug'] === $name ) {
+			return $c['slug'];   // כבר קיימת
+		}
+	}
+	$slug = trim( preg_replace( '/[^\p{L}\p{N}]+/u', '-', $name ), '-' );
+	$slug = '' === $slug ? 'קטגוריה' : $slug;
+	$base = $slug;
+	for ( $i = 2; hakef_cat( $slug ); $i++ ) {
+		$slug = $base . '-' . $i;
+	}
+	$cat = array( 'slug' => $slug, 'name' => $name );
+	foreach ( array( 'h1', 'meta' ) as $k ) {
+		if ( ! empty( $texts[ $k ] ) ) {
+			$cat[ $k ] = mb_substr( wp_strip_all_tags( $texts[ $k ] ), 0, 'meta' === $k ? 160 : 80 );
+		}
+	}
+	if ( ! empty( $texts['intro'] ) ) {
+		$cat['intro'] = array_slice( array_values( array_filter( array_map( 'trim', array_map( 'wp_strip_all_tags', (array) $texts['intro'] ) ) ) ), 0, 3 );
+	}
+	if ( ! empty( $cat['h1'] ) ) {
+		$cat['title'] = $cat['h1'] . ' | ' . ( defined( 'HAKEF_SITE' ) ? HAKEF_SITE['name'] : 'הכיף שבאפיה' );
+	}
+	$extra   = (array) get_option( 'hakef_cats_extra', array() );
+	$extra[] = $cat;
+	update_option( 'hakef_cats_extra', $extra, false );
+	hakef_catalog( true );
+	return $slug;
 }
 
 function hakef_cats() {
@@ -74,6 +139,15 @@ function hakef_cats() {
 function hakef_cat( $slug ) {
 	foreach ( hakef_cats() as $c ) {
 		if ( $c['slug'] === $slug ) {
+			return $c;
+		}
+	}
+	return null;
+}
+
+function hakef_cat_by_name( $name ) {
+	foreach ( hakef_cats() as $c ) {
+		if ( $c['name'] === trim( (string) $name ) ) {
 			return $c;
 		}
 	}
@@ -105,6 +179,7 @@ function hakef_product( $post ) {
 	$lead  = (string) get_post_meta( $id, '_hp_lead', true );
 	$cat   = (string) get_post_meta( $id, '_hp_cat', true );
 	$more  = array_values( array_diff( array_filter( explode( ',', (string) get_post_meta( $id, '_hp_more', true ) ) ), array( $cat ) ) );
+	$tags  = hakef_tags_parse( get_post_meta( $id, '_hp_tags', true ) );
 	return array(
 		'id'         => $id,
 		'name'       => $post->post_title,
@@ -122,7 +197,24 @@ function hakef_product( $post ) {
 		'alt'        => (string) get_post_meta( $id, '_hp_alt', true ),
 		'img'        => is_array( $img ) ? $img : null,          // תמונה סטטית מהאתר הקודם (assets/img)
 		'thumb'      => (int) get_post_thumbnail_id( $id ),       // תמונה שהועלתה מאזור הניהול (גוברת על הסטטית)
+		'tags'       => $tags,                                   // תגיות: "שוקולד", "יום הולדת"...
 	);
+}
+
+/** תגיות מטקסט (פסיקים): ניקוי, בלי כפילויות, עד 8 */
+function hakef_tags_parse( $text ) {
+	$out = array();
+	foreach ( preg_split( '/[,،;\n]+/u', (string) $text ) as $t ) {
+		$t = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( str_replace( '#', '', $t ) ) ) );
+		if ( '' !== $t && mb_strlen( $t ) <= 24 && ! in_array( $t, $out, true ) ) {
+			$out[] = $t;
+		}
+	}
+	return array_slice( $out, 0, 8 );
+}
+
+function hakef_tag_url( $tag ) {
+	return home_url( '/shop/' ) . '?tg=' . rawurlencode( $tag );   // לא tag: זה שם שמור בוורדפרס
 }
 
 /** כל המוצרים לפי הסדר. עם $cat: כל מה שמופיע בקטגוריה (גם כקטגוריה נוספת) */
@@ -250,6 +342,35 @@ add_action( 'admin_init', function () {
 	if ( current_user_can( 'manage_options' ) ) {
 		hakef_products_import();
 	}
+} );
+
+/* ------------------------------------------------------------------ מפת האתר: קטגוריות שנוספו מאזור הניהול
+   (הקבועות כבר נמצאות ב־sitemap.xml הסטטי) */
+add_action( 'wp_sitemaps_init', function ( $server ) {
+	if ( ! class_exists( 'WP_Sitemaps_Provider' ) ) {
+		return;
+	}
+	if ( ! class_exists( 'Hakef_Cats_Sitemap' ) ) {
+		class Hakef_Cats_Sitemap extends WP_Sitemaps_Provider { // phpcs:ignore
+			public function __construct() {
+				$this->name        = 'hakefcats';
+				$this->object_type = 'hakefcats';
+			}
+			public function get_url_list( $page_num, $object_subtype = '' ) {
+				$out = array();
+				foreach ( hakef_cats() as $c ) {
+					if ( ! empty( $c['extra'] ) && hakef_products( $c['slug'] ) ) {
+						$out[] = array( 'loc' => hakef_cat_url( $c['slug'] ) );
+					}
+				}
+				return $out;
+			}
+			public function get_max_num_pages( $object_subtype = '' ) {
+				return $this->get_url_list( 1 ) ? 1 : 0;
+			}
+		}
+	}
+	$server->registry->add_provider( 'hakefcats', new Hakef_Cats_Sitemap() );
 } );
 
 /* ------------------------------------------------------------------ מפת האתר: גם המוצרים */

@@ -279,3 +279,7 @@
 .m-wa__nums strong { display: block; font-size: 1.6rem; line-height: 1.2; }
 .m-wa__nums span { color: var(--ink-2); font-size: 0.92rem; }
 .m-wa__sub { margin: 10px 0 2px; color: var(--ink-2); font-weight: 700; }
+
+/* הצעה לקטגוריה חדשה */
+.m-newcat { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--bg-2); color: var(--ink); border-inline-start: 4px solid var(--accent); }
+.m-newcat[hidden] { display: none; }

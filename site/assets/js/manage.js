@@ -190,11 +190,14 @@
     if (t.value) grow();
   });
 
-  /* ---------- "לכתוב לי עכשיו": תיאור/תקציר אוטומטי לפני השמירה, כדי לראות ולשנות */
+  /* ---------- כתיבה אוטומטית לפני השמירה (כדי לראות ולשנות): תיאור, תקציר, ובמוצר גם קטגוריה ותגיות.
+     במוצר חדש זה קורה לבד אחרי שיש שם ותמונה, וגם בכפתור "לכתוב לי עכשיו" */
   Array.prototype.forEach.call(document.querySelectorAll('[data-ai-write]'), function (btn) {
     var form = btn.closest('form');
     var msg = btn.parentNode.querySelector('[data-ai-msg]');
     var label = btn.innerHTML;
+    var kind = btn.getAttribute('data-ai-write');
+    var busy = false;
     var val = function (name) { var el = form.querySelector('[name="' + name + '"]'); return el ? el.value : ''; };
     var put = function (name, text) {
       var el = form.querySelector('[name="' + name + '"]');
@@ -202,16 +205,45 @@
       el.value = text;
       el.dispatchEvent(new Event('input', { bubbles: true }));   // גובה התיבה, וסימון שיש שינוי שלא נשמר
     };
-    btn.addEventListener('click', function () {
-      var kind = btn.getAttribute('data-ai-write');
-      var targets = kind === 'recipe' ? ['summary'] : ['short', 'desc'];
-      if (kind !== 'offer' && !val('title').trim()) { msg.textContent = 'קודם כותבים שם.'; form.querySelector('[name="title"]').focus(); return; }
+    var targets = kind === 'recipe' ? ['summary'] : ['short', 'desc', 'tags'];
+    var sel = form.querySelector('select[name="cat"]');
+    var newCat = form.querySelector('[data-new-cat]');
+    var newNote = form.querySelector('[data-new-cat-note]');
+    var catIsAuto = function () { return sel && ['', '__auto__', '__new__'].indexOf(sel.value) !== -1; };
+    // קטגוריה: רק אם עוד לא בחרו ביד. קטגוריה חדשה מוצעת כאפשרות, ונוצרת רק אם משאירים אותה
+    var applyCat = function (d) {
+      if (!sel || !catIsAuto()) return '';
+      var opt = sel.querySelector('option[value="__new__"]');
+      if (d.cat && sel.querySelector('option[value="' + d.cat + '"]')) {
+        sel.value = d.cat;
+        if (opt) opt.remove();
+        if (newCat) newCat.value = '';
+        if (newNote) newNote.hidden = true;
+      } else if (d.new_cat) {
+        if (!opt) { opt = document.createElement('option'); opt.value = '__new__'; sel.appendChild(opt); }
+        opt.textContent = 'קטגוריה חדשה: ' + d.new_cat;
+        sel.value = '__new__';
+        if (newCat) newCat.value = d.new_cat;
+        if (newNote) { newNote.hidden = false; newNote.textContent = 'הוצעה קטגוריה חדשה: "' + d.new_cat + '". היא תיווצר רק אם משאירים אותה כאן. אפשר לבחור במקומה קטגוריה קיימת.'; }
+      } else {
+        return '';
+      }
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      Array.prototype.forEach.call(form.querySelectorAll('input[name="more[]"]'), function (cb) {
+        cb.checked = !cb.closest('label').hidden && (d.more || []).indexOf(cb.value) !== -1;
+      });
+      return 'קטגוריה';
+    };
+    var run = function (auto) {
+      if (busy) return;
+      if (kind !== 'offer' && !val('title').trim()) { if (!auto) { msg.textContent = 'קודם כותבים שם.'; form.querySelector('[name="title"]').focus(); } return; }
       var filled = targets.some(function (n) { return val(n).trim(); });
-      if (filled && !window.confirm('להחליף את מה שכבר כתוב?')) return;
+      if (filled && (auto || !window.confirm('להחליף את מה שכבר כתוב?'))) return;
+      busy = true;
       btn.disabled = true;
       btn.setAttribute('aria-busy', 'true');
       btn.textContent = 'כותבים… כמה שניות';
-      msg.textContent = '';
+      msg.textContent = auto ? 'ממלאים לבד: ' + (kind === 'product' ? 'קטגוריה, תגיות ותיאור…' : 'תיאור…') : '';
       Promise.resolve(pending).then(function () {   // מחכים שהתמונה תוקטן
         var fd = new FormData();
         fd.append('action', 'hakef_ai_write');
@@ -219,25 +251,51 @@
         fd.append('kind', kind);
         fd.append('id', val('id'));
         fd.append('title', val('title'));
-        fd.append('cat', val('cat'));
+        fd.append('cat', catIsAuto() ? '' : val('cat'));
         if (kind === 'recipe') { fd.append('ingredients', val('ingredients')); fd.append('steps', val('steps')); }
         var photo = form.querySelector('[data-photo-input]');
         if (photo && photo.files && photo.files[0]) fd.append('photo', photo.files[0]);
         return fetch(btn.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin' });
       }).then(function (r) { return r.json(); }).then(function (d) {
         if (!d || !d.ok) { msg.textContent = (d && d.msg) || 'לא הצליח. נסו שוב.'; return; }
-        targets.forEach(function (n) { put(n, d[n]); });
-        msg.textContent = 'נכתב. אפשר לשנות כל מילה, ואז לשמור.';
-        var first = form.querySelector('[name="' + targets[0] + '"]');
-        if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        var done = [];
+        if (kind !== 'recipe') {
+          var c = applyCat(d);
+          if (c) done.push(c);
+          if (d.tags && d.tags.length) { put('tags', d.tags.join(', ')); done.push('תגיות'); }
+          put('short', d.short); put('desc', d.desc); done.push('תיאור');
+        } else {
+          put('summary', d.summary);
+        }
+        msg.textContent = kind === 'recipe' ? 'נכתב. אפשר לשנות כל מילה, ואז לשמור.'
+          : 'מולאו לבד: ' + done.join(', ') + '. אפשר לשנות הכול לפני הפרסום.';
+        if (!auto) {
+          var first = form.querySelector('[name="' + (kind === 'recipe' ? 'summary' : 'short') + '"]');
+          if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
       }).catch(function () {
         msg.textContent = 'אין חיבור כרגע. נסו שוב, או השאירו ריק וזה ייכתב לבד בשמירה.';
       }).then(function () {
+        busy = false;
         btn.disabled = false;
         btn.removeAttribute('aria-busy');
         btn.innerHTML = label;
       });
-    });
+    };
+    btn.addEventListener('click', function () { run(false); });
+    // מוצר חדש: מילוי לבד פעם אחת, כשיש שם ותמונה
+    if (btn.hasAttribute('data-ai-auto')) {
+      var ran = false;
+      var photoIn = form.querySelector('[data-photo-input]');
+      var titleIn = form.querySelector('[name="title"]');
+      var maybe = function () {
+        if (ran || !titleIn.value.trim() || !(photoIn && photoIn.files && photoIn.files[0])) return;
+        ran = true;
+        run(true);
+      };
+      if (photoIn) photoIn.addEventListener('change', function () { setTimeout(maybe, 0); });
+      if (titleIn) titleIn.addEventListener('change', maybe);
+    }
   });
 
   /* ---------- יציאה מטופס עם שינויים שלא נשמרו */

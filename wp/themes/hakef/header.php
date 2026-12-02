@@ -11,7 +11,7 @@
 <link rel="preload" href="/assets/fonts/BonaNova-400-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/Heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/fonts.css?v=5dffb2b5">
-<link rel="stylesheet" href="/assets/css/site.css?v=64de9416">
+<link rel="stylesheet" href="/assets/css/site.css?v=7c11ec5f">
 <script>
   /* העדפת תנועה: לפני הציור הראשון, כדי שלא יהיה הבהוב */
   (function () {

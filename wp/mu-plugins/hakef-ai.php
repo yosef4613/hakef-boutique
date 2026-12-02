@@ -52,9 +52,14 @@ function hakef_ai_call( $prompt, array $fields, $image = null, $budget = 25 ) {
 		return new WP_Error( 'no_key', 'אין מפתח' );
 	}
 	$props = array();
-	foreach ( $fields as $f ) {
-		$props[ $f ] = array( 'type' => 'STRING' );
+	$names = array();
+	foreach ( $fields as $k => $f ) {   // רשימת שמות (טקסט), או שם => 'STRING' / 'ARRAY' (רשימת טקסטים)
+		$name           = is_int( $k ) ? $f : $k;
+		$type           = is_int( $k ) ? 'STRING' : $f;
+		$props[ $name ] = 'ARRAY' === $type ? array( 'type' => 'ARRAY', 'items' => array( 'type' => 'STRING' ) ) : array( 'type' => 'STRING' );
+		$names[]        = $name;
 	}
+	$fields = $names;
 	$parts = array( array( 'text' => $prompt ) );
 	if ( $image ) {
 		$parts[] = array( 'inline_data' => array( 'mime_type' => $image['mime'], 'data' => $image['data'] ) );
@@ -188,24 +193,52 @@ function hakef_ai_clean( $s, $max ) {
 	return $s;
 }
 
-/** מוצר: מחזיר array( 'short' => ..., 'desc' => ... ) או WP_Error */
+/**
+ * מוצר: תיאור קצר ומלא, תגיות, והצעה לקטגוריה.
+ * מחזיר array( short, desc, tags[], cat (מזהה קיים או ריק), new_cat (שם לקטגוריה חדשה או ריק), more[] ) או WP_Error
+ */
 function hakef_ai_product( $name, $image_path = '', $ingredients = '', $cat_name = '', $budget = 25 ) {
 	$p = hakef_ai_rules() . "\nזה מוצר להזמנה באתר. שם המוצר: " . $name . "\n";
 	if ( $cat_name ) {
-		$p .= 'קטגוריה באתר: ' . $cat_name . "\n";
+		$p .= 'הקטגוריה שנבחרה באתר: ' . $cat_name . "\n";
 	}
 	if ( $ingredients ) {
 		$p .= 'המצרכים (מהמתכון שלנו): ' . $ingredients . "\n";
 	}
-	$p .= "\nכתבו שני שדות:\n"
+	$list = '';
+	foreach ( function_exists( 'hakef_cats' ) ? hakef_cats() : array() as $c ) {
+		$list .= '- ' . $c['slug'] . ': ' . $c['name'] . ( ! empty( $c['card'] ) && $c['card'] !== $c['name'] ? ' (' . $c['card'] . ')' : '' ) . "\n";
+	}
+	$p .= "\nהקטגוריות באתר (מזהה: שם):\n" . $list
+		. "\nכתבו את השדות:\n"
 		. "short: משפט אחד, עד 140 תווים, לכרטיס המוצר ולתוצאות בגוגל. מה זה ולמה זה מתאים לאירוע.\n"
-		. "desc: 2 עד 3 משפטים קצרים, עד 320 תווים, לעמוד המוצר: איך זה נראה, מה המרקמים והטעמים, ואיפה זה משתלב באירוע. בלי לחזור על המשפט הקצר.\n";
-	$out = hakef_ai_call( $p, array( 'short', 'desc' ), hakef_ai_image( $image_path ), $budget );
+		. "desc: 2 עד 3 משפטים קצרים, עד 320 תווים, לעמוד המוצר: איך זה נראה, מה המרקמים והטעמים, ואיפה זה משתלב באירוע. בלי לחזור על המשפט הקצר.\n"
+		. "cat: המזהה של הקטגוריה הכי מתאימה מהרשימה, בדיוק כמו שהוא כתוב. אם אף אחת לא מתאימה באמת, השאירו ריק.\n"
+		. "new_cat: רק אם cat ריק: שם קצר (מילה עד שלוש מילים, ברבים) לקטגוריה חדשה שמתאימה למוצר, למשל \"עוגיות\". אחרת ריק.\n"
+		. "more: מזהים של עד 2 קטגוריות נוספות מהרשימה שהמוצר מתאים גם להן. בלי לחזור על cat. אם אין, רשימה ריקה.\n"
+		. "tags: 3 עד 6 תגיות קצרות (מילה או שתיים כל אחת) שיעזרו ללקוחות למצוא את המוצר: סוג הקינוח, טעם או מרכיב בולט, אירוע שהוא מתאים לו. רק מה שברור מהשם, מהתמונה או מהמצרכים. בלי כשרות ובלי מחיר.\n";
+	$out = hakef_ai_call( $p, array( 'short' => 'STRING', 'desc' => 'STRING', 'cat' => 'STRING', 'new_cat' => 'STRING', 'more' => 'ARRAY', 'tags' => 'ARRAY' ), hakef_ai_image( $image_path ), $budget );
 	if ( is_wp_error( $out ) ) {
 		hakef_ai_log( false, 'מוצר "' . $name . '": ' . $out->get_error_message() );
 		return $out;
 	}
-	$res = array( 'short' => hakef_ai_clean( isset( $out['short'] ) ? $out['short'] : '', 200 ), 'desc' => hakef_ai_clean( isset( $out['desc'] ) ? $out['desc'] : '', 420 ) );
+	$cat  = isset( $out['cat'] ) && function_exists( 'hakef_cat' ) && hakef_cat( trim( (string) $out['cat'] ) ) ? trim( (string) $out['cat'] ) : '';
+	$more = array();
+	foreach ( isset( $out['more'] ) ? (array) $out['more'] : array() as $m ) {
+		$m = trim( (string) $m );
+		if ( $m !== $cat && function_exists( 'hakef_cat' ) && hakef_cat( $m ) && ! in_array( $m, $more, true ) ) {
+			$more[] = $m;
+		}
+	}
+	$tags = function_exists( 'hakef_tags_parse' ) ? hakef_tags_parse( implode( ',', array_map( function ( $t ) { return hakef_ai_clean( $t, 24 ); }, isset( $out['tags'] ) ? (array) $out['tags'] : array() ) ) ) : array();
+	$res  = array(
+		'short'   => hakef_ai_clean( isset( $out['short'] ) ? $out['short'] : '', 200 ),
+		'desc'    => hakef_ai_clean( isset( $out['desc'] ) ? $out['desc'] : '', 420 ),
+		'cat'     => $cat,
+		'new_cat' => '' === $cat ? hakef_ai_clean( isset( $out['new_cat'] ) ? $out['new_cat'] : '', 30 ) : '',
+		'more'    => array_slice( $more, 0, 2 ),
+		'tags'    => array_slice( $tags, 0, 6 ),
+	);
 	if ( '' === $res['short'] ) {
 		hakef_ai_log( false, 'מוצר "' . $name . '": תשובה ריקה' );
 		return new WP_Error( 'empty', 'תשובה ריקה' );
@@ -242,31 +275,76 @@ function hakef_ai_lines( $text, $max = 1200 ) {
 
 /* ------------------------------------------------------------------ כתיבה למוצר/מתכון שנשמר */
 
-/** מוצר: ממלא תיאור קצר ומלא אם הם ריקים. $fallback: מה לשים אם לא הצליח (ויש ניסיון חוזר ברקע) */
-function hakef_ai_fill_product( $pid, $ingredients = '', $fallback = '', $budget = 20 ) {
-	$short = (string) get_post_meta( $pid, '_hp_short', true );
-	$desc  = (string) get_post_meta( $pid, '_hp_desc', true );
-	if ( '' !== trim( $short ) ) {
-		return true;   // כתבו תיאור ביד: לא נוגעים
+/**
+ * מוצר: ממלא מה שחסר, בבקשה אחת לגוגל. $opts: tags (למלא תגיות אם אין), cat (לבחור קטגוריה לבד, רק מהקיימות).
+ * מחזיר רשימה של מה שמולא: desc, tags, cat (ריקה: כלום). $fallback: משפט כללי אם גוגל לא ענתה (ואז ניסיון חוזר ברקע).
+ */
+function hakef_ai_fill_product( $pid, $ingredients = '', $fallback = '', $budget = 20, array $opts = array() ) {
+	$short = trim( (string) get_post_meta( $pid, '_hp_short', true ) );
+	$desc  = trim( (string) get_post_meta( $pid, '_hp_desc', true ) );
+	$need  = array_filter( array(
+		'desc' => '' === $short,   // כתבו תיאור ביד: לא נוגעים
+		'tags' => ! empty( $opts['tags'] ) && '' === trim( (string) get_post_meta( $pid, '_hp_tags', true ) ),
+		'cat'  => ! empty( $opts['cat'] ),
+	) );
+	if ( ! $need ) {
+		return array();
 	}
 	$cat = function_exists( 'hakef_cat' ) ? hakef_cat( (string) get_post_meta( $pid, '_hp_cat', true ) ) : null;
-	$out = hakef_ai_on() ? hakef_ai_product( get_post_field( 'post_title', $pid ), hakef_ai_post_image_path( $pid ), $ingredients, $cat ? $cat['name'] : '', $budget ) : new WP_Error( 'off', '' );
+	$out = hakef_ai_on() ? hakef_ai_product( get_post_field( 'post_title', $pid ), hakef_ai_post_image_path( $pid ), $ingredients, ! empty( $need['cat'] ) || ! $cat ? '' : $cat['name'], $budget ) : new WP_Error( 'off', '' );
 	if ( ! is_wp_error( $out ) ) {
-		update_post_meta( $pid, '_hp_short', $out['short'] );
-		if ( '' === trim( $desc ) ) {
-			update_post_meta( $pid, '_hp_desc', $out['desc'] );
+		$done = array();
+		if ( ! empty( $need['desc'] ) ) {
+			update_post_meta( $pid, '_hp_short', $out['short'] );
+			if ( '' === $desc ) {
+				update_post_meta( $pid, '_hp_desc', $out['desc'] );
+			}
+			$done[] = 'desc';
+		}
+		if ( ! empty( $need['tags'] ) && $out['tags'] ) {
+			update_post_meta( $pid, '_hp_tags', implode( ', ', $out['tags'] ) );
+			$done[] = 'tags';
+		}
+		if ( ! empty( $need['cat'] ) && $out['cat'] ) {   // בשמירה בלי לראות: רק קטגוריה קיימת. קטגוריה חדשה נוצרת רק באישור בטופס
+			update_post_meta( $pid, '_hp_cat', $out['cat'] );
+			update_post_meta( $pid, '_hp_more', implode( ',', $out['more'] ) );
+			$done[] = 'cat';
 		}
 		delete_post_meta( $pid, '_hakef_ai_fallback' );
-		return true;
+		return $done;
 	}
-	if ( $fallback ) {
+	if ( ! empty( $need['desc'] ) && $fallback ) {
 		update_post_meta( $pid, '_hp_short', $fallback );
 		if ( hakef_ai_on() ) {
 			update_post_meta( $pid, '_hakef_ai_fallback', $fallback );   // הניסיון ברקע יחליף רק אם לא שינו את הטקסט
 			hakef_ai_schedule( $pid, $ingredients );
 		}
 	}
-	return false;
+	return array();
+}
+
+/** טקסטים לעמוד של קטגוריה חדשה: כותרת, תיאור לגוגל ושתי פסקאות פתיחה. מחזיר מערך, או ריק אם לא הצליח */
+function hakef_ai_category( $name, $example = '' ) {
+	if ( ! hakef_ai_on() ) {
+		return array();
+	}
+	$p   = hakef_ai_rules() . "\nנפתחת באתר קטגוריה חדשה של מוצרים להזמנה: " . $name . ( $example ? ' (המוצר הראשון בה: ' . $example . ')' : '' ) . "\n"
+		. "\nכתבו את השדות:\n"
+		. "h1: כותרת לעמוד הקטגוריה, עד 50 תווים, למשל \"" . $name . " בהזמנה אישית\".\n"
+		. "meta: תיאור לגוגל, עד 150 תווים, שמזכיר ירושלים והסביבה.\n"
+		. "intro1: פסקה קצרה (2 משפטים) שמתארת מה יש בקטגוריה ולמה זה מתאים לאירוע.\n"
+		. "intro2: פסקה קצרה (משפט או שניים) על התאמה אישית: טעמים, עיצוב, כמויות.\n";
+	$out = hakef_ai_call( $p, array( 'h1', 'meta', 'intro1', 'intro2' ), null, 20 );
+	if ( is_wp_error( $out ) ) {
+		hakef_ai_log( false, 'קטגוריה "' . $name . '": ' . $out->get_error_message() );
+		return array();
+	}
+	hakef_ai_log( true, 'קטגוריה חדשה "' . $name . '"' );
+	return array(
+		'h1'    => hakef_ai_clean( isset( $out['h1'] ) ? $out['h1'] : '', 60 ),
+		'meta'  => hakef_ai_clean( isset( $out['meta'] ) ? $out['meta'] : '', 160 ),
+		'intro' => array_filter( array( hakef_ai_clean( isset( $out['intro1'] ) ? $out['intro1'] : '', 400 ), hakef_ai_clean( isset( $out['intro2'] ) ? $out['intro2'] : '', 300 ) ) ),
+	);
 }
 
 /** מתכון: ממלא תקציר אם ריק */
