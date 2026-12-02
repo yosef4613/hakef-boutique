@@ -111,6 +111,7 @@ function hakef_m_icon( $name ) {
 		'recipes'  => '<path d="M6 4h10.5A2.5 2.5 0 0 1 19 6.5V20H8.5A2.5 2.5 0 0 1 6 17.5z"/><path d="M6 17.5A2.5 2.5 0 0 1 8.5 15H19"/>',
 		'products' => '<path d="M4 20h16M5.5 20v-7h13v7M5.5 16.5c2 1.2 4.3 1.2 6.5 0s4.5-1.2 6.5 0M9 13v-2.5M15 13v-2.5M12 13V9.5"/>',
 		'camera'   => '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+		'magic'    => '<path d="M5 19 15.5 8.5M14 5l.8 1.7L16.5 7.5l-1.7.8L14 10l-.8-1.7-1.7-.8 1.7-.8zM19 11l.6 1.4 1.4.6-1.4.6L19 15l-.6-1.4-1.4-.6 1.4-.6zM8 3l.6 1.4L10 5l-1.4.6L8 7l-.6-1.4L6 5l1.4-.6z"/>',
 	);
 	return '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
 		. ( isset( $paths[ $name ] ) ? $paths[ $name ] : '' ) . '</svg>';
@@ -241,6 +242,16 @@ function hakef_m_field( $name, $label, $value, $type = 'text', $help = '', $attr
 	return $html . '</div>';
 }
 
+/** כפתור "כתיבה אוטומטית": ממלא את השדות לפני השמירה, כדי לראות ולשנות */
+function hakef_m_ai_button( $kind, $text ) {
+	if ( ! function_exists( 'hakef_ai_on' ) || ! hakef_ai_on() ) {
+		return '';
+	}
+	return '<div class="m-ai"><p class="m-ai__text">' . hakef_m_icon( 'magic' ) . '<span>' . esc_html( $text ) . '</span></p>'
+		. '<button class="m-btn" type="button" data-ai-write="' . esc_attr( $kind ) . '" data-url="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'hakef_ai' ) ) . '">' . hakef_m_icon( 'magic' ) . ' לכתוב לי עכשיו</button>'
+		. '<p class="m-ai__msg" data-ai-msg role="status" aria-live="polite"></p></div>';
+}
+
 /** שדה התמונה: תצוגה מקדימה, בחירה מהטלפון או מהמחשב, והסרה */
 function hakef_m_photo_field( $current_html, $can_remove ) {
 	$cta = $current_html ? 'החלפת התמונה' : 'צילום או בחירת תמונה';
@@ -274,6 +285,10 @@ function hakef_m_notice() {
 		'order-gone'  => array( 'ההזמנה נמחקה.', 'ok' ),
 		'notify-saved' => array( 'נשמר. מעכשיו המייל על הזמנה חדשה יישלח למי שסימנתם.', 'ok' ),
 		'product-made' => array( 'המוצר עלה לאתר.' . $link . ( $view ? ' · <a class="text-link" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => $view ) ) ) . '">עריכת המוצר</a>' : '' ), 'ok' ),
+		'ai-saved'    => array( 'המפתח נשמר ונבדק. מעכשיו תיאורים ותקצירים נכתבים לבד.', 'ok' ),
+		'ai-removed'  => array( 'הכתיבה האוטומטית כובתה.', 'ok' ),
+		'ai-bad'      => array( 'גוגל לא קיבלה את המפתח. בדקו שהעתקתם את כולו, ונסו שוב.', 'error' ),
+		'ai-unreach'  => array( 'לא הצלחנו לבדוק את המפתח כרגע. נסו שוב בעוד דקה.', 'error' ),
 		'recipe-only' => array( 'בסדר, זה נשאר רק מתכון. אפשר להעלות אותו כמוצר מתי שרוצים, מעמוד העריכה שלו.', 'ok' ),
 		'no-title'    => array( 'חסר שם. כתבו שם ונסו שוב.', 'error' ),
 		'no-cat'      => array( 'צריך לבחור קטגוריה.', 'error' ),
@@ -285,6 +300,10 @@ function hakef_m_notice() {
 		return '';
 	}
 	list( $text, $kind ) = $msgs[ $done ];
+	$ai = isset( $_GET['ai'] ) ? sanitize_key( wp_unslash( $_GET['ai'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+	if ( 'ok' === $kind && in_array( $ai, array( 'product', 'recipe' ), true ) ) {
+		$text .= '<br>' . ( 'recipe' === $ai ? 'התקציר נכתב אוטומטית.' : 'התיאור נכתב אוטומטית.' ) . ' כדאי להציץ, ואפשר לשנות בעריכה.';
+	}
 	return '<p class="m-notice m-notice--' . $kind . '" role="' . ( 'error' === $kind ? 'alert' : 'status' ) . '">' . $text . '</p>';
 }
 
@@ -380,6 +399,7 @@ function hakef_m_tab_home() {
 		$html .= '<section class="m-card"><h2 class="m-h2">רשימת התפוצה</h2><p><strong>' . (int) hakef_sub_count( 'active' ) . '</strong> נרשמים פעילים (אישרו במייל).</p>'
 			. '<p><a class="text-link" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=hakef_sub_export' ), 'hakef_sub_export' ) ) . '">הורדת הרשימה (קובץ לאקסל)</a></p></section>';
 	}
+	$html .= hakef_m_ai_settings();
 	$html .= '<section class="m-card m-install"><h2 class="m-h2">אייקון במסך הבית של הטלפון</h2>'
 		. '<p>כדי לפתוח את אזור הניהול בנגיעה אחת, כמו אפליקציה:</p>'
 		. '<p><strong>באנדרואיד (כרום):</strong> תפריט שלוש הנקודות ⋮ ← "הוספה למסך הבית".</p>'
@@ -390,6 +410,46 @@ function hakef_m_tab_home() {
 		$html .= '<section class="m-card"><h2 class="m-h2">תזכורת שבועית להעלות מתכון</h2><p>' . esc_html( $t ) . ' · <a class="text-link" href="' . esc_url( admin_url( 'edit.php?post_type=recipe&page=hakef-reminder' ) ) . '">שינוי היום והשעה</a></p></section>';
 	}
 	return $html;
+}
+
+/** הגדרות הכתיבה האוטומטית (רק למנהלי האתר): המפתח של גוגל. המפתח עצמו לא מוצג אף פעם. */
+function hakef_m_ai_settings() {
+	if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'hakef_ai_on' ) ) {
+		return '';
+	}
+	$form = function ( $label ) {
+		return '<form class="m-form m-ai-key" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+			. '<input type="hidden" name="action" value="hakef_m"><input type="hidden" name="do" value="ai_key_save">' . wp_nonce_field( 'hakef_m', '_wpnonce', false, false )
+			. '<div class="m-field"><label class="m-label" for="m-ai-key">המפתח מ־Google AI Studio</label>'
+			. '<input id="m-ai-key" name="ai_key" type="password" autocomplete="off" spellcheck="false" dir="ltr" required minlength="20" maxlength="200"></div>'
+			. '<button class="btn btn--primary" type="submit">' . esc_html( $label ) . '</button></form>';
+	};
+	$html = '<section class="m-card m-ai-set" id="ai"><h2 class="m-h2">' . hakef_m_icon( 'magic' ) . ' כתיבת תיאורים אוטומטית</h2>';
+	if ( hakef_ai_on() ) {
+		$key   = hakef_ai_key();
+		$html .= '<p><strong>פועלת.</strong> מוצר שנשמר בלי תיאור ומתכון בלי תקציר מקבלים טקסט לבד, לפי השם, התמונה והמצרכים. בטפסים יש גם כפתור "לכתוב לי עכשיו".</p>'
+			. '<p class="m-muted">מפתח שמסתיים ב־<span dir="ltr">' . esc_html( substr( $key, -4 ) ) . '</span></p>';
+		$log = (array) get_option( 'hakef_ai_log', array() );
+		if ( $log ) {
+			$html .= '<details class="m-more"><summary>פעולות אחרונות</summary><ul class="m-mini">';
+			foreach ( array_slice( $log, 0, 5 ) as $l ) {
+				$html .= '<li>' . esc_html( hakef_m_date( $l['t'] ) ) . ' · ' . ( $l['ok'] ? 'נכתב' : 'לא הצליח' ) . ' · <span class="m-muted">' . esc_html( $l['w'] ) . '</span></li>';
+			}
+			$html .= '</ul></details>';
+		}
+		if ( ! defined( 'HAKEF_AI_KEY' ) ) {
+			$html .= '<details class="m-more"><summary>החלפת המפתח או כיבוי</summary>' . $form( 'שמירה ובדיקה' )
+				. hakef_m_action( 'ai_key_save', array( 'remove' => '1' ), 'כיבוי הכתיבה האוטומטית', 'm-link-danger', 'לכבות את הכתיבה האוטומטית?' ) . '</details>';
+		}
+	} else {
+		$html .= '<p>כשהיא פועלת, מספיק לכתוב שם, מחיר ותמונה, והתיאור נכתב לבד. גם תקציר למתכון.</p>'
+			. '<p>צריך מפתח חינמי מגוגל, פעם אחת:</p><ol class="m-steps">'
+			. '<li>נכנסים ל־<a class="text-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a> עם חשבון גוגל.</li>'
+			. '<li>לוחצים <span dir="ltr">"Create API key"</span>, ומעתיקים את המפתח.</li>'
+			. '<li>מדביקים כאן ולוחצים "שמירה ובדיקה".</li></ol>'
+			. $form( 'שמירה ובדיקה' );
+	}
+	return $html . '</section>';
 }
 
 /* ---------------- הזמנות */
@@ -566,9 +626,21 @@ function hakef_m_recipe_form( $id ) {
 	$html .= hakef_m_form_open( 'recipe_save', $id, true )
 		. hakef_m_field( 'title', 'שם המתכון', $post ? $post->post_title : '', 'text', '', 'required maxlength="120"' )
 		. hakef_m_photo_field( $id && has_post_thumbnail( $id ) ? get_the_post_thumbnail( $id, 'medium', array( 'alt' => '' ) ) : '', $id && has_post_thumbnail( $id ) );
-	foreach ( hakef_recipe_fields() as $key => $def ) {
+	$ai_on  = function_exists( 'hakef_ai_on' ) && hakef_ai_on();
+	$fields = hakef_recipe_fields();
+	if ( $ai_on ) {   // התקציר נכתב לפי המצרכים והשלבים, ולכן הוא בא אחריהם
+		$sum    = array( 'summary' => $fields['summary'] );
+		unset( $fields['summary'] );
+		$pos    = array_search( 'steps', array_keys( $fields ), true ) + 1;
+		$fields = array_slice( $fields, 0, $pos, true ) + $sum + array_slice( $fields, $pos, null, true );
+		$fields['summary'][1] = 'לא חובה. משאירים ריק, והתקציר נכתב לבד לפי השם, התמונה והמצרכים.';
+	}
+	foreach ( $fields as $key => $def ) {
 		list( $label, $help, $type ) = $def;
 		$html .= hakef_m_field( $key, $label, isset( $m[ $key ] ) ? $m[ $key ] : '', $type, $help, in_array( $key, array( 'ingredients', 'steps' ), true ) ? 'required' : '' );
+		if ( 'summary' === $key ) {
+			$html .= hakef_m_ai_button( 'recipe', 'רוצים לראות את התקציר לפני הפרסום?' );
+		}
 	}
 	$html .= '<div class="m-form__actions"><button class="btn btn--primary" type="submit" name="status" value="publish">פרסום באתר</button>'
 		. '<button class="m-btn m-btn--big" type="submit" name="status" value="draft">שמירה כטיוטה</button></div></form>';
@@ -651,9 +723,16 @@ function hakef_m_product_offer( $rid ) {
 		. '<input name="unit" type="text" list="m-units" maxlength="30" value="ליחידה" aria-label="יחידת מחיר"></div>'
 		. '<datalist id="m-units"><option value="ליחידה"><option value="למגש"><option value="למארז"><option value="לעוגה"></datalist></div>'
 		. '<div class="m-field"><label class="m-label" for="m-cat">באיזו קטגוריה להציג</label><select id="m-cat" name="cat" required>' . $opts . '</select></div>'
-		. '<details class="m-more"><summary>שינוי התיאור באתר <span class="m-muted">(לא חובה)</span></summary>'
-		. hakef_m_field( 'short', 'תיאור קצר של המוצר', hakef_m_offer_short( $r->post_title ), 'textarea-short', 'מופיע בכרטיס המוצר ובגוגל.', 'maxlength="220"' )
-		. '</details>'
+		. ( function_exists( 'hakef_ai_on' ) && hakef_ai_on()
+			? '<details class="m-more"><summary>לראות את התיאור לפני <span class="m-muted">(לא חובה)</span></summary>'
+				. '<p class="m-help">אפשר להשאיר ריק: התיאור נכתב לבד לפי המתכון והתמונה.</p>'
+				. hakef_m_ai_button( 'offer', 'כותבים לפי המתכון והתמונה.' )
+				. hakef_m_field( 'short', 'תיאור קצר', '', 'textarea-short', '', 'maxlength="220"' )
+				. hakef_m_field( 'desc', 'תיאור מלא', '', 'textarea-short', '', '' )
+				. '</details>'
+			: '<details class="m-more"><summary>שינוי התיאור באתר <span class="m-muted">(לא חובה)</span></summary>'
+				. hakef_m_field( 'short', 'תיאור קצר של המוצר', hakef_m_offer_short( $r->post_title ), 'textarea-short', 'מופיע בכרטיס המוצר ובגוגל.', 'maxlength="220"' )
+				. '</details>' )
 		. '<div class="m-form__actions"><button class="btn btn--primary" type="submit" name="answer" value="yes">כן, להעלות כמוצר</button>'
 		. '<button class="m-btn m-btn--big" type="submit" name="answer" value="no" formnovalidate>לא, רק מתכון</button></div></form>'
 		. '</section>';
@@ -711,8 +790,9 @@ function hakef_m_product_form( $id ) {
 		. '<div class="m-field"><label class="m-label" for="m-cat">קטגוריה</label><select id="m-cat" name="cat" required data-main-cat>' . $cat_opts . '</select></div>'
 		. '<fieldset class="m-field m-fieldset"><legend class="m-label">להציג גם ב־ <span class="m-muted">(לא חובה)</span></legend><div class="m-checks">' . $more . '</div></fieldset>'
 		. hakef_m_photo_field( $has_img ? hakef_product_img( $p, '240px' ) : '', (bool) $p['thumb'] )
-		. hakef_m_field( 'short', 'תיאור קצר', $p['short'], 'textarea-short', 'משפט אחד שמופיע בכרטיס המוצר ובגוגל.', 'required maxlength="220"' )
+		. hakef_m_field( 'short', 'תיאור קצר', $p['short'], 'textarea-short', function_exists( 'hakef_ai_on' ) && hakef_ai_on() ? 'לא חובה. משאירים ריק, והתיאור נכתב לבד לפי השם והתמונה.' : 'משפט אחד שמופיע בכרטיס המוצר ובגוגל.', 'maxlength="220"' )
 		. hakef_m_field( 'desc', 'תיאור מלא', implode( "\n", $p['desc'] ), 'textarea', 'כל פסקה בשורה נפרדת. לא חובה.' )
+		. hakef_m_ai_button( 'product', 'רוצים לראות את התיאור לפני הפרסום?' )
 		. '<div class="m-field m-price"><span class="m-label" id="m-price-l">מחיר התחלה <span class="m-muted">(לא חובה. בלי מחיר יופיע "לפי הצעת מחיר")</span></span>'
 		. '<div class="m-price__row"><span>החל מ־</span><input id="m-price" name="price" type="number" inputmode="numeric" min="0" step="1" value="' . esc_attr( null === $p['price_from'] ? '' : $p['price_from'] ) . '" aria-labelledby="m-price-l"><span>₪</span>'
 		. '<input name="unit" type="text" list="m-units" maxlength="30" placeholder="למשל: למגש" value="' . esc_attr( $p['price_unit'] ) . '" aria-label="יחידת מחיר"></div>'
@@ -779,6 +859,24 @@ function hakef_m_handle() {
 	}
 	$do = sanitize_key( hakef_m_post( 'do' ) );
 	$id = (int) hakef_m_post( 'id' );
+
+	/* המפתח לכתיבה האוטומטית: נבדק מול גוגל לפני שנשמר */
+	if ( 'ai_key_save' === $do ) {
+		if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'hakef_ai_check_key' ) ) {
+			hakef_m_back( 'home', array( 'done' => 'denied' ) );
+		}
+		if ( hakef_m_post( 'remove' ) ) {
+			delete_option( 'hakef_ai_key' );
+			hakef_m_back( 'home', array( 'done' => 'ai-removed' ) );
+		}
+		$key = preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) hakef_m_post( 'ai_key' ) );
+		$chk = strlen( $key ) >= 20 ? hakef_ai_check_key( $key ) : 'bad';
+		if ( 'ok' === $chk ) {
+			update_option( 'hakef_ai_key', $key, false );
+		}
+		wp_safe_redirect( hakef_m_url( '', array( 'done' => 'ok' === $chk ? 'ai-saved' : 'ai-' . $chk ) ) . '#ai' );
+		exit;
+	}
 
 	/* מי מקבל מייל על הזמנה חדשה */
 	if ( 'notify_save' === $do ) {
@@ -890,11 +988,12 @@ function hakef_m_handle() {
 			update_post_meta( $id, '_hakef_' . $key, hakef_m_post( $key, 'text' === $def[2] ? 'text' : 'textarea' ) );
 		}
 		$photo_ok = hakef_m_photo( $id, $title );
+		$ai       = function_exists( 'hakef_ai_fill_recipe' ) && hakef_ai_fill_recipe( $id ) ? array( 'ai' => 'recipe' ) : array();
 		if ( $photo_ok && 'publish' === $status && hakef_m_should_offer( $id ) ) {
 			// מתכון שפורסם ועוד אין לו מוצר: לשאול אם להעלות אותו גם כמוצר
-			hakef_m_back( 'recipes', array( 'offer' => $id, 'done' => 'published', 'view_id' => $id ) );
+			hakef_m_back( 'recipes', array( 'offer' => $id, 'done' => 'published', 'view_id' => $id ) + $ai );
 		}
-		hakef_m_back( 'recipes', array( 'done' => $photo_ok ? ( 'publish' === $status ? 'published' : 'saved' ) : 'photo-error', 'view_id' => $id ) );
+		hakef_m_back( 'recipes', array( 'done' => $photo_ok ? ( 'publish' === $status ? 'published' : 'saved' ) : 'photo-error', 'view_id' => $id ) + $ai );
 	}
 
 	/* מתכון גם כמוצר: התשובה לשאלה */
@@ -929,8 +1028,8 @@ function hakef_m_handle() {
 		}
 		update_post_meta( $pid, '_hp_cat', $cat );
 		update_post_meta( $pid, '_hp_more', '' );
-		update_post_meta( $pid, '_hp_short', mb_substr( '' !== $short ? $short : hakef_m_offer_short( $title ), 0, 220 ) );
-		update_post_meta( $pid, '_hp_desc', '' );
+		update_post_meta( $pid, '_hp_short', mb_substr( $short, 0, 220 ) );
+		update_post_meta( $pid, '_hp_desc', hakef_m_post( 'desc', 'textarea' ) );
 		update_post_meta( $pid, '_hp_price', '' === $price ? '' : absint( $price ) );
 		update_post_meta( $pid, '_hp_unit', '' === $price ? '' : mb_substr( hakef_m_post( 'unit' ), 0, 30 ) );
 		update_post_meta( $pid, '_hp_lead', 'days' );
@@ -941,9 +1040,16 @@ function hakef_m_handle() {
 		if ( $thumb ) {
 			set_post_thumbnail( $pid, $thumb );   // אותה תמונה, בלי להעלות שוב
 		}
+		$ai = array();
+		if ( '' === $short ) {   // בלי תיאור: נכתב לבד לפי המתכון והתמונה (ואם גוגל לא עונה, משפט כללי וניסיון חוזר ברקע)
+			$ok = function_exists( 'hakef_ai_fill_product' )
+				? hakef_ai_fill_product( $pid, hakef_ai_lines( get_post_meta( $id, '_hakef_ingredients', true ) ), hakef_m_offer_short( $title ) )
+				: ! update_post_meta( $pid, '_hp_short', hakef_m_offer_short( $title ) );
+			$ai = $ok && function_exists( 'hakef_ai_on' ) && hakef_ai_on() ? array( 'ai' => 'product' ) : array();
+		}
 		update_post_meta( $id, '_hakef_product', $pid );
 		delete_post_meta( $id, '_hakef_no_product' );
-		hakef_m_back( 'recipes', array( 'done' => 'product-made', 'view_id' => $pid ) );
+		hakef_m_back( 'recipes', array( 'done' => 'product-made', 'view_id' => $pid ) + $ai );
 	}
 	if ( 'recipe_delete' === $do ) {
 		if ( 'recipe' !== get_post_type( $id ) || ! current_user_can( 'delete_post', $id ) ) {
@@ -1005,7 +1111,12 @@ function hakef_m_handle() {
 			update_post_meta( $id, '_hp_alt', $title );
 		}
 		$photo_ok = hakef_m_photo( $id, $title );
-		hakef_m_back( 'products', array( 'done' => $photo_ok ? ( 'publish' === $status ? 'published' : 'saved' ) : 'photo-error', 'view_id' => $id ) );
+		$ai       = array();
+		if ( '' === trim( (string) get_post_meta( $id, '_hp_short', true ) ) ) {
+			$ok = function_exists( 'hakef_ai_fill_product' ) ? hakef_ai_fill_product( $id, '', hakef_m_offer_short( $title ) ) : ! update_post_meta( $id, '_hp_short', hakef_m_offer_short( $title ) );
+			$ai = $ok && function_exists( 'hakef_ai_on' ) && hakef_ai_on() ? array( 'ai' => 'product' ) : array();
+		}
+		hakef_m_back( 'products', array( 'done' => $photo_ok ? ( 'publish' === $status ? 'published' : 'saved' ) : 'photo-error', 'view_id' => $id ) + $ai );
 	}
 	hakef_m_back( 'home' );
 }

@@ -116,7 +116,7 @@
 .m-form { display: grid; gap: 20px; max-width: 720px; margin-top: 18px; }
 .m-field { display: grid; gap: 6px; margin: 0; }
 .m-label { font-weight: 700; font-size: 1.02rem; }
-.m-form input[type="text"], .m-form input[type="number"], .m-form select, .m-form textarea {
+.m-form input[type="text"], .m-form input[type="number"], .m-form input[type="password"], .m-form select, .m-form textarea {
   width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--field-line, #a07a86); border-radius: 10px;
   padding: 12px 14px; font-size: 1.05rem; line-height: 1.7; min-height: 52px; }
 .m-form textarea { resize: vertical; }
@@ -246,3 +246,16 @@
 .m-offer .m-form { max-width: none; }
 .m-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
 .m-more[open] summary { margin-bottom: 8px; }
+
+/* כתיבת תיאורים אוטומטית */
+.m-ai { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 14px; background: var(--bg-2); }
+.m-ai__text { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); flex: 1 1 200px; }
+.m-ai__text svg, .m-ai-set .m-h2 svg { flex: none; color: var(--accent); }
+.m-ai .m-btn[aria-busy="true"] { opacity: 0.75; cursor: progress; }
+.m-ai__msg { flex-basis: 100%; margin: 0; color: var(--ink-2); font-size: 0.95rem; }
+.m-ai__msg:empty { display: none; }
+.m-ai-set .m-h2 { display: flex; align-items: center; gap: 8px; }
+.m-steps { margin: 0 0 12px; padding: 0 22px 0 0; line-height: 1.8; }
+.m-ai-key { margin-top: 8px; gap: 10px; }
+.m-ai-key input { font-family: ui-monospace, monospace; }
+.m-more .m-ai { margin-bottom: 12px; }

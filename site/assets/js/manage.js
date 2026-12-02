@@ -103,6 +103,56 @@
     if (t.value) grow();
   });
 
+  /* ---------- "לכתוב לי עכשיו": תיאור/תקציר אוטומטי לפני השמירה, כדי לראות ולשנות */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ai-write]'), function (btn) {
+    var form = btn.closest('form');
+    var msg = btn.parentNode.querySelector('[data-ai-msg]');
+    var label = btn.innerHTML;
+    var val = function (name) { var el = form.querySelector('[name="' + name + '"]'); return el ? el.value : ''; };
+    var put = function (name, text) {
+      var el = form.querySelector('[name="' + name + '"]');
+      if (!el || typeof text !== 'string') return;
+      el.value = text;
+      el.dispatchEvent(new Event('input', { bubbles: true }));   // גובה התיבה, וסימון שיש שינוי שלא נשמר
+    };
+    btn.addEventListener('click', function () {
+      var kind = btn.getAttribute('data-ai-write');
+      var targets = kind === 'recipe' ? ['summary'] : ['short', 'desc'];
+      if (kind !== 'offer' && !val('title').trim()) { msg.textContent = 'קודם כותבים שם.'; form.querySelector('[name="title"]').focus(); return; }
+      var filled = targets.some(function (n) { return val(n).trim(); });
+      if (filled && !window.confirm('להחליף את מה שכבר כתוב?')) return;
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      btn.textContent = 'כותבים… כמה שניות';
+      msg.textContent = '';
+      Promise.resolve(pending).then(function () {   // מחכים שהתמונה תוקטן
+        var fd = new FormData();
+        fd.append('action', 'hakef_ai_write');
+        fd.append('_wpnonce', btn.getAttribute('data-nonce'));
+        fd.append('kind', kind);
+        fd.append('id', val('id'));
+        fd.append('title', val('title'));
+        fd.append('cat', val('cat'));
+        if (kind === 'recipe') { fd.append('ingredients', val('ingredients')); fd.append('steps', val('steps')); }
+        var photo = form.querySelector('[data-photo-input]');
+        if (photo && photo.files && photo.files[0]) fd.append('photo', photo.files[0]);
+        return fetch(btn.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin' });
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok) { msg.textContent = (d && d.msg) || 'לא הצליח. נסו שוב.'; return; }
+        targets.forEach(function (n) { put(n, d[n]); });
+        msg.textContent = 'נכתב. אפשר לשנות כל מילה, ואז לשמור.';
+        var first = form.querySelector('[name="' + targets[0] + '"]');
+        if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }).catch(function () {
+        msg.textContent = 'אין חיבור כרגע. נסו שוב, או השאירו ריק וזה ייכתב לבד בשמירה.';
+      }).then(function () {
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        btn.innerHTML = label;
+      });
+    });
+  });
+
   /* ---------- יציאה מטופס עם שינויים שלא נשמרו */
   Array.prototype.forEach.call(document.querySelectorAll('[data-m-form]'), function (f) {
     f.addEventListener('input', function () { dirty = true; });
