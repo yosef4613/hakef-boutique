@@ -47,6 +47,12 @@
       if (drop) drop.classList.add('has-img');
       var cta = input.closest('.m-photo').querySelector('[data-photo-cta]');
       if (cta) cta.lastChild.textContent = 'החלפת התמונה';
+      var tl = input.closest('.m-photo').querySelector('[data-photo-tools]');   // כלי התמונה מופיעים כשיש תמונה
+      if (tl) {
+        tl.hidden = false;
+        tl.querySelector('[data-photo-compare]').hidden = true;
+        tl.querySelector('[data-photo-msg]').textContent = '';
+      }
       dirty = true;
       pending = shrink(file).then(function (small) {
         if (small) {
@@ -55,6 +61,87 @@
           input.files = dt.files;
         }
       }).catch(function () {}).then(function () { pending = null; });
+    });
+  });
+
+  /* ---------- כלי תמונה: שיפור אור וצבע, ורקע אחיד. מציגים לפני/אחרי, ונשמר רק אם בוחרים בחדשה */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-photo-tools]'), function (tools) {
+    var box = tools.closest('.m-photo');
+    var input = box.querySelector('[data-photo-input]');
+    var form = tools.closest('form');
+    var msg = tools.querySelector('[data-photo-msg]');
+    var cmp = tools.querySelector('[data-photo-compare]');
+    var before = tools.querySelector('[data-compare-before]');
+    var after = tools.querySelector('[data-compare-after]');
+    var buttons = tools.querySelectorAll('[data-photo-tool]');
+    var result = null;
+    var currentSrc = function () {
+      if (input.files && input.files[0]) return URL.createObjectURL(input.files[0]);
+      var im = box.querySelector('[data-photo-preview] img');
+      return im ? (im.currentSrc || im.src) : '';
+    };
+    var lock = function (on) { Array.prototype.forEach.call(buttons, function (b) { b.disabled = on; }); };
+    Array.prototype.forEach.call(buttons, function (btn) {
+      var label = btn.innerHTML;
+      btn.addEventListener('click', function () {
+        var tool = btn.getAttribute('data-photo-tool');
+        lock(true);
+        btn.setAttribute('aria-busy', 'true');
+        btn.textContent = tool === 'bg' ? 'מחליפים רקע… עד חצי דקה' : 'משפרים…';
+        msg.textContent = '';
+        cmp.hidden = true;
+        Promise.resolve(pending).then(function () {   // מחכים שהתמונה תוקטן
+          var fd = new FormData();
+          fd.append('action', 'hakef_photo_tool');
+          fd.append('_wpnonce', tools.getAttribute('data-nonce'));
+          fd.append('tool', tool);
+          fd.append('kind', tools.getAttribute('data-kind'));
+          var idf = form.querySelector('[name="id"]');
+          fd.append('id', idf ? idf.value : '0');
+          if (input.files && input.files[0]) fd.append('photo', input.files[0]);
+          return fetch(tools.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin' });
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (!d || !d.ok) { msg.textContent = (d && d.msg) || 'לא הצליח. נסו שוב.'; return; }
+          result = d.src;
+          before.src = currentSrc();
+          after.src = d.src;
+          cmp.hidden = false;
+          msg.textContent = 'משווים, ובוחרים איזו תמונה לשמור.';
+          cmp.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }).catch(function () {
+          msg.textContent = 'אין חיבור כרגע. נסו שוב.';
+        }).then(function () {
+          lock(false);
+          btn.removeAttribute('aria-busy');
+          btn.innerHTML = label;
+        });
+      });
+    });
+    tools.querySelector('[data-photo-use]').addEventListener('click', function () {
+      if (!result) return;
+      fetch(result).then(function (r) { return r.blob(); }).then(function (blob) {
+        var file = new File([blob], 'photo-' + Date.now() + '.jpg', { type: 'image/jpeg' });
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;   // נשמרת עם הטופס, כמו תמונה שנבחרה
+        var prev = box.querySelector('[data-photo-preview]');
+        var im = new Image();
+        im.alt = 'התמונה החדשה';
+        im.src = URL.createObjectURL(file);
+        prev.innerHTML = '';
+        prev.appendChild(im);
+        var rm = form.querySelector('[name="photo_remove"]');
+        if (rm) rm.checked = false;
+        dirty = true;
+        cmp.hidden = true;
+        result = null;
+        msg.textContent = 'מעולה. התמונה החדשה תישמר כשלוחצים על פרסום או שמירה.';
+      });
+    });
+    tools.querySelector('[data-photo-keep]').addEventListener('click', function () {
+      cmp.hidden = true;
+      result = null;
+      msg.textContent = 'נשארה התמונה המקורית.';
     });
   });
 

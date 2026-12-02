@@ -259,3 +259,16 @@
 .m-ai-key { margin-top: 8px; gap: 10px; }
 .m-ai-key input { font-family: ui-monospace, monospace; }
 .m-more .m-ai { margin-bottom: 12px; }
+
+/* כלי תמונה: שיפור ורקע אחיד, לפני/אחרי */
+.m-photo__tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.m-photo__tools[hidden] { display: none; }
+.m-photo__tools .m-btn[aria-busy="true"] { opacity: 0.75; cursor: progress; }
+.m-compare { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2); }
+.m-compare[hidden] { display: none; }
+.m-compare figure { margin: 0; text-align: center; }
+.m-compare img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 10px; background: var(--surface-2); display: block; }
+.m-compare figcaption { margin-top: 4px; color: var(--ink-2); font-size: 0.95rem; }
+.m-compare__acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.m-compare__acts > * { flex: 1 1 160px; }
+.m-h3 { margin: 18px 0 6px; font-size: 1.08rem; color: var(--ink); }

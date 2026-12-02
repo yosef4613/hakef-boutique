@@ -252,8 +252,26 @@ function hakef_m_ai_button( $kind, $text ) {
 		. '<p class="m-ai__msg" data-ai-msg role="status" aria-live="polite"></p></div>';
 }
 
+/** כלים לתמונה: שיפור אור וצבע (חינמי), ורקע אחיד (גוגל). התוצאה מוצגת לפני/אחרי ונשמרת רק אם בוחרים בה */
+function hakef_m_photo_tools( $kind, $has_img ) {
+	if ( ! $kind || ! function_exists( 'hakef_photo_enhance' ) ) {
+		return '';
+	}
+	$bg = function_exists( 'hakef_ai_on' ) && hakef_ai_on();
+	return '<div class="m-photo__tools" data-photo-tools data-kind="' . esc_attr( $kind ) . '" data-url="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'hakef_photo' ) ) . '"' . ( $has_img ? '' : ' hidden' ) . '>'
+		. '<button class="m-btn" type="button" data-photo-tool="enhance">' . hakef_m_icon( 'magic' ) . ' שיפור אור וצבע</button>'
+		. ( $bg ? '<button class="m-btn" type="button" data-photo-tool="bg">' . hakef_m_icon( 'camera' ) . ' רקע אחיד</button>' : '' )
+		. '<p class="m-ai__msg" data-photo-msg role="status" aria-live="polite"></p>'
+		. '<div class="m-compare" data-photo-compare hidden>'
+		. '<figure><img data-compare-before alt="לפני"><figcaption>לפני</figcaption></figure>'
+		. '<figure><img data-compare-after alt="אחרי"><figcaption>אחרי</figcaption></figure>'
+		. '<div class="m-compare__acts"><button class="btn btn--primary" type="button" data-photo-use>להשתמש בחדשה</button>'
+		. '<button class="m-btn" type="button" data-photo-keep>להשאיר את המקורית</button></div></div>'
+		. '</div>';
+}
+
 /** שדה התמונה: תצוגה מקדימה, בחירה מהטלפון או מהמחשב, והסרה */
-function hakef_m_photo_field( $current_html, $can_remove ) {
+function hakef_m_photo_field( $current_html, $can_remove, $kind = '' ) {
 	$cta = $current_html ? 'החלפת התמונה' : 'צילום או בחירת תמונה';
 	return '<div class="m-field m-photo"><span class="m-label" id="m-photo-l">תמונה</span>'
 		. '<label class="m-photo__drop' . ( $current_html ? ' has-img' : '' ) . '">'
@@ -261,6 +279,7 @@ function hakef_m_photo_field( $current_html, $can_remove ) {
 		. '<span class="m-photo__preview" data-photo-preview>' . ( $current_html ? $current_html : hakef_m_icon( 'camera' ) ) . '</span>'
 		. '<span class="m-photo__cta" id="m-photo-cta" data-photo-cta>' . hakef_m_icon( 'camera' ) . esc_html( $cta ) . '</span></label>'
 		. '<p class="m-help">נוגעים כאן, ואפשר לצלם או לבחור מהגלריה. התמונה מוקטנת לבד. הכי יפה: צילום אמיתי, באור יום.</p>'
+		. hakef_m_photo_tools( $kind, (bool) $current_html )
 		. ( $can_remove ? '<label class="m-check"><input type="checkbox" name="photo_remove" value="1"> הסרת התמונה הנוכחית</label>' : '' )
 		. '</div>';
 }
@@ -285,6 +304,7 @@ function hakef_m_notice() {
 		'order-gone'  => array( 'ההזמנה נמחקה.', 'ok' ),
 		'notify-saved' => array( 'נשמר. מעכשיו המייל על הזמנה חדשה יישלח למי שסימנתם.', 'ok' ),
 		'product-made' => array( 'המוצר עלה לאתר.' . $link . ( $view ? ' · <a class="text-link" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => $view ) ) ) . '">עריכת המוצר</a>' : '' ), 'ok' ),
+		'bg-saved'    => array( 'נשמר. מעכשיו "רקע אחיד" ישתמש ברקע הזה.', 'ok' ),
 		'ai-saved'    => array( 'המפתח נשמר ונבדק. מעכשיו תיאורים ותקצירים נכתבים לבד.', 'ok' ),
 		'ai-removed'  => array( 'הכתיבה האוטומטית כובתה.', 'ok' ),
 		'ai-bad'      => array( 'גוגל לא קיבלה את המפתח. בדקו שהעתקתם את כולו, ונסו שוב.', 'error' ),
@@ -437,12 +457,24 @@ function hakef_m_ai_settings() {
 			}
 			$html .= '</ul></details>';
 		}
+		if ( function_exists( 'hakef_photo_bg_options' ) ) {
+			$opts = '';
+			foreach ( hakef_photo_bg_options() as $k => $l ) {
+				$opts .= '<option value="' . esc_attr( $k ) . '"' . selected( hakef_photo_bg_choice(), $k, false ) . '>' . esc_html( $l ) . '</option>';
+			}
+			$html .= '<h3 class="m-h3">רקע אחיד לתמונות</h3>'
+				. '<p>ליד כל תמונה יש כפתור "רקע אחיד". עובד רק אחרי הפעלת תשלום בחשבון גוגל. עריכות רקע החודש: <strong>' . (int) hakef_photo_bg_count() . '</strong></p>'
+				. '<form class="m-form m-ai-key" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+				. '<input type="hidden" name="action" value="hakef_m"><input type="hidden" name="do" value="photo_bg_save">' . wp_nonce_field( 'hakef_m', '_wpnonce', false, false )
+				. '<div class="m-field"><label class="m-label" for="m-photo-bg">הרקע לכל המוצרים</label><select id="m-photo-bg" name="photo_bg">' . $opts . '</select></div>'
+				. '<button class="m-btn" type="submit">שמירה</button></form>';
+		}
 		if ( ! defined( 'HAKEF_AI_KEY' ) ) {
 			$html .= '<details class="m-more"><summary>החלפת המפתח או כיבוי</summary>' . $form( 'שמירה ובדיקה' )
 				. hakef_m_action( 'ai_key_save', array( 'remove' => '1' ), 'כיבוי הכתיבה האוטומטית', 'm-link-danger', 'לכבות את הכתיבה האוטומטית?' ) . '</details>';
 		}
 	} else {
-		$html .= '<p>כשהיא פועלת, מספיק לכתוב שם, מחיר ותמונה, והתיאור נכתב לבד. גם תקציר למתכון.</p>'
+		$html .= '<p>כשהיא פועלת, מספיק לכתוב שם, מחיר ותמונה, והתיאור נכתב לבד. גם תקציר למתכון. אותו מפתח מפעיל גם "רקע אחיד" לתמונות (אחרי הפעלת תשלום בגוגל).</p>'
 			. '<p>צריך מפתח חינמי מגוגל, פעם אחת:</p><ol class="m-steps">'
 			. '<li>נכנסים ל־<a class="text-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a> עם חשבון גוגל.</li>'
 			. '<li>לוחצים <span dir="ltr">"Create API key"</span>, ומעתיקים את המפתח.</li>'
@@ -625,7 +657,7 @@ function hakef_m_recipe_form( $id ) {
 	}
 	$html .= hakef_m_form_open( 'recipe_save', $id, true )
 		. hakef_m_field( 'title', 'שם המתכון', $post ? $post->post_title : '', 'text', '', 'required maxlength="120"' )
-		. hakef_m_photo_field( $id && has_post_thumbnail( $id ) ? get_the_post_thumbnail( $id, 'medium', array( 'alt' => '' ) ) : '', $id && has_post_thumbnail( $id ) );
+		. hakef_m_photo_field( $id && has_post_thumbnail( $id ) ? get_the_post_thumbnail( $id, 'medium', array( 'alt' => '' ) ) : '', $id && has_post_thumbnail( $id ), 'recipe' );
 	$ai_on  = function_exists( 'hakef_ai_on' ) && hakef_ai_on();
 	$fields = hakef_recipe_fields();
 	if ( $ai_on ) {   // התקציר נכתב לפי המצרכים והשלבים, ולכן הוא בא אחריהם
@@ -789,7 +821,7 @@ function hakef_m_product_form( $id ) {
 		. hakef_m_field( 'title', 'שם המוצר', $p['name'], 'text', 'כמו שיופיע באתר, למשל: מגש פאים אישיים (24 יחידות)', 'required maxlength="120"' )
 		. '<div class="m-field"><label class="m-label" for="m-cat">קטגוריה</label><select id="m-cat" name="cat" required data-main-cat>' . $cat_opts . '</select></div>'
 		. '<fieldset class="m-field m-fieldset"><legend class="m-label">להציג גם ב־ <span class="m-muted">(לא חובה)</span></legend><div class="m-checks">' . $more . '</div></fieldset>'
-		. hakef_m_photo_field( $has_img ? hakef_product_img( $p, '240px' ) : '', (bool) $p['thumb'] )
+		. hakef_m_photo_field( $has_img ? hakef_product_img( $p, '240px' ) : '', (bool) $p['thumb'], 'product' )
 		. hakef_m_field( 'short', 'תיאור קצר', $p['short'], 'textarea-short', function_exists( 'hakef_ai_on' ) && hakef_ai_on() ? 'לא חובה. משאירים ריק, והתיאור נכתב לבד לפי השם והתמונה.' : 'משפט אחד שמופיע בכרטיס המוצר ובגוגל.', 'maxlength="220"' )
 		. hakef_m_field( 'desc', 'תיאור מלא', implode( "\n", $p['desc'] ), 'textarea', 'כל פסקה בשורה נפרדת. לא חובה.' )
 		. hakef_m_ai_button( 'product', 'רוצים לראות את התיאור לפני הפרסום?' )
@@ -859,6 +891,17 @@ function hakef_m_handle() {
 	}
 	$do = sanitize_key( hakef_m_post( 'do' ) );
 	$id = (int) hakef_m_post( 'id' );
+
+	/* הרקע האחיד לתמונות */
+	if ( 'photo_bg_save' === $do ) {
+		if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'hakef_photo_bg_options' ) ) {
+			hakef_m_back( 'home', array( 'done' => 'denied' ) );
+		}
+		$c = hakef_m_post( 'photo_bg' );
+		update_option( 'hakef_photo_bg', isset( hakef_photo_bg_options()[ $c ] ) ? $c : 'light', false );
+		wp_safe_redirect( hakef_m_url( '', array( 'done' => 'bg-saved' ) ) . '#ai' );
+		exit;
+	}
 
 	/* המפתח לכתיבה האוטומטית: נבדק מול גוגל לפני שנשמר */
 	if ( 'ai_key_save' === $do ) {
