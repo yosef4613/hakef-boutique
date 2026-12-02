@@ -898,7 +898,7 @@ function hakef_m_handle() {
 			hakef_m_back( 'home', array( 'done' => 'denied' ) );
 		}
 		$c = hakef_m_post( 'photo_bg' );
-		update_option( 'hakef_photo_bg', isset( hakef_photo_bg_options()[ $c ] ) ? $c : 'light', false );
+		update_option( 'hakef_photo_bg', isset( hakef_photo_bg_options()[ $c ] ) ? $c : 'white', false );
 		wp_safe_redirect( hakef_m_url( '', array( 'done' => 'bg-saved' ) ) . '#ai' );
 		exit;
 	}

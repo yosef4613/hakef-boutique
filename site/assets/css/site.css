@@ -825,6 +825,7 @@ h1, h2, h3 { text-wrap: balance; }   /* בלי מילה יתומה בשורה ה
   .gallery { grid-template-columns: 1fr 1fr; gap: 10px; }
   .g-item { margin: 0; }
   .g-item:first-child { grid-column: span 2; aspect-ratio: 4 / 3; }
+  .g-item:last-child:nth-child(even) { grid-column: span 2; aspect-ratio: 4 / 3; }   /* מספר זוגי של תמונות: גם האחרונה ברוחב מלא, בלי חור */
 }
 
 /* עמודים פנימיים: הטקסט מיושר לאותו קו כמו הכותרת */

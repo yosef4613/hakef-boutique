@@ -11,15 +11,15 @@ const HAKEF_PHOTO_MODELS = array( 'gemini-3.1-flash-image', 'gemini-3.1-flash-im
 
 /** הרקע האחיד שנבחר בהגדרות */
 function hakef_photo_bg_choice() {
-	$c = get_option( 'hakef_photo_bg', 'light' );
-	return in_array( $c, array( 'light', 'dark', 'white' ), true ) ? $c : 'light';
+	$c = get_option( 'hakef_photo_bg', 'white' );   // לבן: כמו העוגות שכבר נערכו באתר
+	return in_array( $c, array( 'light', 'dark', 'white' ), true ) ? $c : 'white';
 }
 
 function hakef_photo_bg_options() {
 	return array(
+		'white' => 'לבן נקי (כמו העוגות שכבר באתר)',
 		'light' => 'קרם בהיר וחמים',
 		'dark'  => 'כהה וחמים, בגווני האתר',
-		'white' => 'לבן נקי',
 	);
 }
 
