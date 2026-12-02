@@ -421,7 +421,7 @@ function hakef_m_ai_settings() {
 		return '<form class="m-form m-ai-key" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
 			. '<input type="hidden" name="action" value="hakef_m"><input type="hidden" name="do" value="ai_key_save">' . wp_nonce_field( 'hakef_m', '_wpnonce', false, false )
 			. '<div class="m-field"><label class="m-label" for="m-ai-key">המפתח מ־Google AI Studio</label>'
-			. '<input id="m-ai-key" name="ai_key" type="password" autocomplete="off" spellcheck="false" dir="ltr" required minlength="20" maxlength="200"></div>'
+			. '<input id="m-ai-key" name="ai_key" type="password" autocomplete="off" spellcheck="false" dir="ltr" required minlength="20" maxlength="600"></div>'
 			. '<button class="btn btn--primary" type="submit">' . esc_html( $label ) . '</button></form>';
 	};
 	$html = '<section class="m-card m-ai-set" id="ai"><h2 class="m-h2">' . hakef_m_icon( 'magic' ) . ' כתיבת תיאורים אוטומטית</h2>';
@@ -869,7 +869,8 @@ function hakef_m_handle() {
 			delete_option( 'hakef_ai_key' );
 			hakef_m_back( 'home', array( 'done' => 'ai-removed' ) );
 		}
-		$key = preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) hakef_m_post( 'ai_key' ) );
+		// מפתחות חדשים של גוגל (מאז 5.2026) בפורמט לא מתועד: מורידים רק רווחים ומירכאות שנדבקו בהעתקה
+		$key = preg_replace( '/[^\x21-\x7E]|["\']/', '', (string) hakef_m_post( 'ai_key' ) );
 		$chk = strlen( $key ) >= 20 ? hakef_ai_check_key( $key ) : 'bad';
 		if ( 'ok' === $chk ) {
 			update_option( 'hakef_ai_key', $key, false );
