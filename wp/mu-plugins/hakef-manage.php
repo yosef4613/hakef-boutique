@@ -273,6 +273,8 @@ function hakef_m_notice() {
 		'order-new'   => array( 'ההזמנה חזרה לרשימת החדשות.', 'ok' ),
 		'order-gone'  => array( 'ההזמנה נמחקה.', 'ok' ),
 		'notify-saved' => array( 'נשמר. מעכשיו המייל על הזמנה חדשה יישלח למי שסימנתם.', 'ok' ),
+		'product-made' => array( 'המוצר עלה לאתר.' . $link . ( $view ? ' · <a class="text-link" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => $view ) ) ) . '">עריכת המוצר</a>' : '' ), 'ok' ),
+		'recipe-only' => array( 'בסדר, זה נשאר רק מתכון. אפשר להעלות אותו כמוצר מתי שרוצים, מעמוד העריכה שלו.', 'ok' ),
 		'no-title'    => array( 'חסר שם. כתבו שם ונסו שוב.', 'error' ),
 		'no-cat'      => array( 'צריך לבחור קטגוריה.', 'error' ),
 		'photo-error' => array( 'הפרטים נשמרו, אבל התמונה לא הועלתה. נסו תמונה אחרת, או קובץ JPG.', 'error' ),
@@ -302,7 +304,12 @@ function hakef_m_render() {
 			$body = hakef_m_tab_comments();
 			break;
 		case 'recipes':
-			$body = '' !== $edit ? hakef_m_recipe_form( 'new' === $edit ? 0 : (int) $edit ) : hakef_m_tab_recipes();
+			$offer = isset( $_GET['offer'] ) ? (int) $_GET['offer'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
+			if ( $offer ) {
+				$body = hakef_m_product_offer( $offer );
+			} else {
+				$body = '' !== $edit ? hakef_m_recipe_form( 'new' === $edit ? 0 : (int) $edit ) : hakef_m_tab_recipes();
+			}
 			break;
 		case 'products':
 			$body = '' !== $edit ? hakef_m_product_form( 'new' === $edit ? 0 : (int) $edit ) : hakef_m_tab_products();
@@ -338,6 +345,9 @@ function hakef_m_tab_home() {
 	if ( ! empty( $tabs['comments'][2] ) ) {
 		$n     = (int) $tabs['comments'][2];
 		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'comments' ) ) . '">' . hakef_m_icon( 'comments' ) . '<span>' . ( 1 === $n ? 'תגובה אחת מחכה לאישור' : $n . ' תגובות מחכות לאישור' ) . '</span><i aria-hidden="true">←</i></a>';
+	}
+	foreach ( hakef_m_recipes_to_offer() as $r ) {
+		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'recipes', array( 'offer' => $r->ID ) ) ) . '">' . hakef_m_icon( 'products' ) . '<span>להעלות את "' . esc_html( $r->post_title ) . '" גם כמוצר? רק לכתוב מחיר</span><i aria-hidden="true">←</i></a>';
 	}
 	$html  = '<h1 class="m-h1">שלום ' . esc_html( $name ) . '</h1>'
 		. ( $todo ? '<div class="m-todos">' . $todo . '</div>' : '<p class="m-allgood">אין הזמנות או תגובות שמחכות לטיפול.</p>' );
@@ -528,7 +538,8 @@ function hakef_m_tab_recipes() {
 	foreach ( $posts as $p ) {
 		$edit  = hakef_m_url( 'recipes', array( 'edit' => $p->ID ) );
 		$html .= '<li class="m-row">' . hakef_m_thumb( $p->ID ) . '<a class="m-row__main" href="' . esc_url( $edit ) . '"><strong>' . esc_html( $p->post_title ) . '</strong>'
-			. ( 'publish' !== $p->post_status ? ' <span class="m-badge m-badge--muted">טיוטה</span>' : '' ) . '<span class="m-muted">' . esc_html( hakef_m_date( $p->post_date ) ) . '</span></a>'
+			. ( 'publish' !== $p->post_status ? ' <span class="m-badge m-badge--muted">טיוטה</span>' : '' )
+			. ( hakef_m_recipe_product( $p->ID ) ? ' <span class="m-badge m-badge--muted">גם מוצר</span>' : '' ) . '<span class="m-muted">' . esc_html( hakef_m_date( $p->post_date ) ) . '</span></a>'
 			. '<span class="m-row__acts"><a class="m-btn" href="' . esc_url( $edit ) . '">עריכה</a>'
 			. ( 'publish' === $p->post_status ? '<a class="m-link" href="' . esc_url( get_permalink( $p ) ) . '" target="_blank" rel="noopener">צפייה</a>' : '' ) . '</span></li>';
 	}
@@ -543,8 +554,16 @@ function hakef_m_recipe_form( $id ) {
 	$m    = $id && function_exists( 'hakef_recipe_meta' ) ? hakef_recipe_meta( $id ) : array();
 	$html = '<p><a class="m-back" href="' . esc_url( hakef_m_url( 'recipes' ) ) . '">→ לכל המתכונים</a></p>'
 		. '<h1 class="m-h1">' . ( $id ? 'עריכת מתכון' : 'מתכון חדש' ) . '</h1>'
-		. ( $id && 'publish' === $post->post_status ? '<p class="m-sub"><a class="text-link" href="' . esc_url( get_permalink( $post ) ) . '" target="_blank" rel="noopener">לצפייה במתכון באתר</a></p>' : '<p class="m-sub">ממלאים, לוחצים "פרסום באתר", והעיצוב נעשה לבד.</p>' )
-		. hakef_m_form_open( 'recipe_save', $id, true )
+		. ( $id && 'publish' === $post->post_status ? '<p class="m-sub"><a class="text-link" href="' . esc_url( get_permalink( $post ) ) . '" target="_blank" rel="noopener">לצפייה במתכון באתר</a></p>' : '<p class="m-sub">ממלאים, לוחצים "פרסום באתר", והעיצוב נעשה לבד.</p>' );
+	if ( $id && hakef_m_can( 'products' ) ) {
+		$pid = hakef_m_recipe_product( $id );
+		if ( $pid ) {
+			$html .= '<p class="m-linked">' . hakef_m_icon( 'products' ) . '<span>המתכון מופיע גם כמוצר באתר. <a class="text-link" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => $pid ) ) ) . '">עריכת המוצר והמחיר</a></span></p>';
+		} elseif ( 'publish' === $post->post_status ) {
+			$html .= '<p class="m-linked"><a class="m-btn" href="' . esc_url( hakef_m_url( 'recipes', array( 'offer' => $id ) ) ) . '">' . hakef_m_icon( 'products' ) . ' להעלות גם כמוצר להזמנה</a></p>';
+		}
+	}
+	$html .= hakef_m_form_open( 'recipe_save', $id, true )
 		. hakef_m_field( 'title', 'שם המתכון', $post ? $post->post_title : '', 'text', '', 'required maxlength="120"' )
 		. hakef_m_photo_field( $id && has_post_thumbnail( $id ) ? get_the_post_thumbnail( $id, 'medium', array( 'alt' => '' ) ) : '', $id && has_post_thumbnail( $id ) );
 	foreach ( hakef_recipe_fields() as $key => $def ) {
@@ -557,6 +576,87 @@ function hakef_m_recipe_form( $id ) {
 		$html .= '<div class="m-danger">' . hakef_m_action( 'recipe_delete', array( 'id' => $id ), 'מחיקת המתכון', 'm-link-danger', 'למחוק את המתכון "' . $post->post_title . '"?' ) . '</div>';
 	}
 	return $html;
+}
+
+/* ---------------- מתכון שהופך גם למוצר: אחרי פרסום מתכון האתר שואל, ונשאר רק לכתוב מחיר */
+
+/** המוצר שנוצר מהמתכון, אם יש ולא נמחק */
+function hakef_m_recipe_product( $recipe_id ) {
+	$pid = (int) get_post_meta( $recipe_id, '_hakef_product', true );
+	return $pid && 'hakef_product' === get_post_type( $pid ) && in_array( get_post_status( $pid ), array( 'publish', 'draft' ), true ) ? $pid : 0;
+}
+
+/** האם לשאול על המתכון הזה: מפורסם, עוד אין לו מוצר, ולא ענו עליו "לא" */
+function hakef_m_should_offer( $recipe_id ) {
+	return hakef_m_can( 'products' ) && 'publish' === get_post_status( $recipe_id ) && ! hakef_m_recipe_product( $recipe_id ) && ! get_post_meta( $recipe_id, '_hakef_no_product', true );
+}
+
+/** מתכונים מהשבוע האחרון שעוד לא נשאלה עליהם השאלה (לרשימת "מה מחכה" בדף הבית) */
+function hakef_m_recipes_to_offer( $limit = 2 ) {
+	if ( ! hakef_m_can( 'products' ) ) {
+		return array();
+	}
+	$posts = get_posts( array( 'post_type' => 'recipe', 'post_status' => 'publish', 'numberposts' => 10, 'date_query' => array( array( 'after' => '7 days ago' ) ) ) );
+	return array_slice( array_values( array_filter( $posts, function ( $p ) { return hakef_m_should_offer( $p->ID ); } ) ), 0, $limit );
+}
+
+/** ניחוש קטגוריה לפי שם המתכון (אפשר לשנות בטופס) */
+function hakef_m_guess_cat( $title ) {
+	$rules = array(
+		'מארזים'    => '/מארז/u',
+		'פינגר-פוד' => '/פינגר|כריכ|קיש|בורקס|פוקאצ|מלוח|סלט/u',
+		'פטיפורים'  => '/כוס|פטיפור|טארט|מקרון|פאי|מוס|ורין|שוט|טראפל|כדור|קרמבו|ביס/u',
+		'עוגות'     => '/עוג(ה|ת|ות)(\s|$)/u',
+	);
+	foreach ( $rules as $slug => $re ) {
+		if ( preg_match( $re, $title ) && hakef_cat( $slug ) ) {
+			return $slug;
+		}
+	}
+	return '';
+}
+
+/** תיאור קצר למוצר: משפט כללי שמתאים למוצר (התקציר של המתכון מדבר על הכנה בבית) */
+function hakef_m_offer_short( $title ) {
+	return $title . ' לאירוע שלכם, בהכנה טרייה במטבח של הכיף שבאפיה.';
+}
+
+function hakef_m_product_offer( $rid ) {
+	$r = get_post( $rid );
+	if ( ! $r || 'recipe' !== $r->post_type || ! hakef_m_can( 'products' ) ) {
+		return '<p class="m-notice m-notice--error">המתכון לא נמצא.</p>';
+	}
+	$back = '<p><a class="m-back" href="' . esc_url( hakef_m_url( 'recipes' ) ) . '">→ לכל המתכונים</a></p>';
+	$pid  = hakef_m_recipe_product( $rid );
+	if ( $pid ) {
+		return $back . '<h1 class="m-h1">המתכון כבר מופיע כמוצר</h1><p><a class="btn btn--primary" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => $pid ) ) ) . '">עריכת המוצר והמחיר</a></p>';
+	}
+	if ( 'publish' !== $r->post_status ) {
+		return $back . '<p class="m-notice m-notice--error">קודם מפרסמים את המתכון, ואז אפשר להעלות אותו גם כמוצר.</p>';
+	}
+	$guess = hakef_m_guess_cat( $r->post_title );
+	$opts  = '<option value="">בחירה…</option>';
+	foreach ( hakef_cats() as $c ) {
+		$opts .= '<option value="' . esc_attr( $c['slug'] ) . '"' . selected( $guess, $c['slug'], false ) . '>' . esc_html( $c['name'] ) . '</option>';
+	}
+	$img = has_post_thumbnail( $rid ) ? get_the_post_thumbnail( $rid, 'medium', array( 'alt' => '', 'loading' => 'eager', 'sizes' => '88px' ) ) : '';
+	return $back
+		. '<section class="m-card m-offer">'
+		. '<h1 class="m-h1">להעלות גם כמוצר להזמנה?</h1>'
+		. '<div class="m-offer__item">' . ( $img ? '<span class="m-thumb m-thumb--big">' . $img . '</span>' : '' ) . '<strong>' . esc_html( $r->post_title ) . '</strong></div>'
+		. '<p class="m-sub">כך לקוחות יוכלו גם להזמין את זה מכם דרך האתר. השם והתמונה נלקחים מהמתכון, נשאר רק לכתוב מחיר.</p>'
+		. hakef_m_form_open( 'recipe_product', $rid )
+		. '<div class="m-field m-price"><span class="m-label" id="m-price-l">מחיר <span class="m-muted">(בלי מחיר יופיע "לפי הצעת מחיר")</span></span>'
+		. '<div class="m-price__row"><span>החל מ־</span><input id="m-price" name="price" type="number" inputmode="numeric" min="0" step="1" value="" aria-labelledby="m-price-l"><span>₪</span>'
+		. '<input name="unit" type="text" list="m-units" maxlength="30" value="ליחידה" aria-label="יחידת מחיר"></div>'
+		. '<datalist id="m-units"><option value="ליחידה"><option value="למגש"><option value="למארז"><option value="לעוגה"></datalist></div>'
+		. '<div class="m-field"><label class="m-label" for="m-cat">באיזו קטגוריה להציג</label><select id="m-cat" name="cat" required>' . $opts . '</select></div>'
+		. '<details class="m-more"><summary>שינוי התיאור באתר <span class="m-muted">(לא חובה)</span></summary>'
+		. hakef_m_field( 'short', 'תיאור קצר של המוצר', hakef_m_offer_short( $r->post_title ), 'textarea-short', 'מופיע בכרטיס המוצר ובגוגל.', 'maxlength="220"' )
+		. '</details>'
+		. '<div class="m-form__actions"><button class="btn btn--primary" type="submit" name="answer" value="yes">כן, להעלות כמוצר</button>'
+		. '<button class="m-btn m-btn--big" type="submit" name="answer" value="no" formnovalidate>לא, רק מתכון</button></div></form>'
+		. '</section>';
 }
 
 /* ---------------- מוצרים */
@@ -790,7 +890,60 @@ function hakef_m_handle() {
 			update_post_meta( $id, '_hakef_' . $key, hakef_m_post( $key, 'text' === $def[2] ? 'text' : 'textarea' ) );
 		}
 		$photo_ok = hakef_m_photo( $id, $title );
+		if ( $photo_ok && 'publish' === $status && hakef_m_should_offer( $id ) ) {
+			// מתכון שפורסם ועוד אין לו מוצר: לשאול אם להעלות אותו גם כמוצר
+			hakef_m_back( 'recipes', array( 'offer' => $id, 'done' => 'published', 'view_id' => $id ) );
+		}
 		hakef_m_back( 'recipes', array( 'done' => $photo_ok ? ( 'publish' === $status ? 'published' : 'saved' ) : 'photo-error', 'view_id' => $id ) );
+	}
+
+	/* מתכון גם כמוצר: התשובה לשאלה */
+	if ( 'recipe_product' === $do ) {
+		if ( 'recipe' !== get_post_type( $id ) || ! hakef_m_can( 'products' ) ) {
+			hakef_m_back( 'recipes', array( 'done' => 'denied' ) );
+		}
+		if ( 'yes' !== hakef_m_post( 'answer' ) ) {
+			update_post_meta( $id, '_hakef_no_product', '1' );
+			hakef_m_back( 'recipes', array( 'done' => 'recipe-only' ) );
+		}
+		$have = hakef_m_recipe_product( $id );
+		if ( $have ) {
+			hakef_m_back( 'products', array( 'edit' => $have ) );
+		}
+		$cat = hakef_m_post( 'cat' );
+		if ( ! hakef_cat( $cat ) ) {
+			hakef_m_back( 'recipes', array( 'offer' => $id, 'done' => 'no-cat' ) );
+		}
+		$title = get_post_field( 'post_title', $id );
+		$short = trim( preg_replace( '/\s+/u', ' ', hakef_m_post( 'short', 'textarea' ) ) );
+		$price = hakef_m_post( 'price' );
+		$last  = get_posts( array( 'post_type' => 'hakef_product', 'post_status' => 'any', 'numberposts' => 1, 'orderby' => 'menu_order', 'order' => 'DESC' ) );
+		$pid   = wp_insert_post( array(
+			'post_type'   => 'hakef_product',
+			'post_title'  => $title,
+			'post_status' => 'publish',
+			'menu_order'  => $last ? (int) $last[0]->menu_order + 1 : 1,
+		) );
+		if ( ! $pid || is_wp_error( $pid ) ) {
+			hakef_m_back( 'recipes', array( 'done' => 'missing' ) );
+		}
+		update_post_meta( $pid, '_hp_cat', $cat );
+		update_post_meta( $pid, '_hp_more', '' );
+		update_post_meta( $pid, '_hp_short', mb_substr( '' !== $short ? $short : hakef_m_offer_short( $title ), 0, 220 ) );
+		update_post_meta( $pid, '_hp_desc', '' );
+		update_post_meta( $pid, '_hp_price', '' === $price ? '' : absint( $price ) );
+		update_post_meta( $pid, '_hp_unit', '' === $price ? '' : mb_substr( hakef_m_post( 'unit' ), 0, 30 ) );
+		update_post_meta( $pid, '_hp_lead', 'days' );
+		update_post_meta( $pid, '_hp_featured', '' );
+		update_post_meta( $pid, '_hp_alt', $title );
+		update_post_meta( $pid, '_hp_recipe', $id );
+		$thumb = get_post_thumbnail_id( $id );
+		if ( $thumb ) {
+			set_post_thumbnail( $pid, $thumb );   // אותה תמונה, בלי להעלות שוב
+		}
+		update_post_meta( $id, '_hakef_product', $pid );
+		delete_post_meta( $id, '_hakef_no_product' );
+		hakef_m_back( 'recipes', array( 'done' => 'product-made', 'view_id' => $pid ) );
 	}
 	if ( 'recipe_delete' === $do ) {
 		if ( 'recipe' !== get_post_type( $id ) || ! current_user_can( 'delete_post', $id ) ) {
@@ -806,6 +959,12 @@ function hakef_m_handle() {
 			hakef_m_back( 'products', array( 'done' => 'denied' ) );
 		}
 		if ( 'product_delete' === $do ) {
+			$rid = (int) get_post_meta( $id, '_hp_recipe', true );
+			if ( $rid && (int) get_post_meta( $rid, '_hakef_product', true ) === $id ) {
+				// המוצר נמחק בכוונה: לא לשאול שוב על המתכון שלו
+				delete_post_meta( $rid, '_hakef_product' );
+				update_post_meta( $rid, '_hakef_no_product', '1' );
+			}
 			wp_trash_post( $id );
 			hakef_m_back( 'products', array( 'done' => 'deleted' ) );
 		}
