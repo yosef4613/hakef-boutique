@@ -11,6 +11,9 @@ $ings    = hakef_parse_lines( $m['ingredients'] );
 $steps   = hakef_parse_lines( $m['steps'] );
 $n_ings  = count( array_filter( $ings, function ( $x ) { return 'item' === $x['type']; } ) );
 $img_url = has_post_thumbnail() ? get_the_post_thumbnail_url( $pid, 'hakef-hero' ) : '';
+// מוצר שנוצר מהמתכון: כפתור להזמין אותו מוכן (למעלה ובסוף המתכון)
+$prod_id = function_exists( 'hakef_m_recipe_product' ) ? hakef_m_recipe_product( $pid ) : 0;
+$prod    = $prod_id && 'publish' === get_post_status( $prod_id ) && function_exists( 'hakef_product' ) ? hakef_product( $prod_id ) : null;
 // בלי תמונה: כריכה ממותגת, כי גוגל דורש תמונה במתכון (עדיף להעלות צילום אמיתי של המנה)
 $ld_img  = $img_url ? $img_url : home_url( '/assets/img/recipe-cover-1200.jpg' );
 
@@ -59,6 +62,13 @@ echo $crumbs; // phpcs:ignore WordPress.Security.EscapeOutput -- נבנה עם e
         <?php if ( $m['yield'] ) : ?><li><span>כמות</span><strong><?php echo esc_html( $m['yield'] ); ?></strong></li><?php endif; ?>
         <?php if ( $n_ings ) : ?><li><span>מצרכים</span><strong><?php echo (int) $n_ings; ?></strong></li><?php endif; ?>
       </ul>
+      <?php if ( $prod ) : ?>
+      <a class="recipe__buy" href="<?php echo esc_url( $prod['url'] ); ?>">
+        <span class="recipe__buy-q">אין זמן לאפות?</span>
+        <strong>להזמין את זה מוכן<?php echo $prod['price_from'] ? ' · ' . esc_html( hakef_price_text( $prod ) ) : ''; ?></strong>
+        <span aria-hidden="true">←</span>
+      </a>
+      <?php endif; ?>
       <button class="text-link recipe__print" type="button" data-print>הדפסת המתכון</button>
     </header>
     <figure class="recipe__media"><?php echo hakef_recipe_visual( $pid, 'hakef-hero', '(max-width: 900px) 92vw, 620px', false ); // phpcs:ignore ?></figure>
@@ -127,13 +137,15 @@ echo $crumbs; // phpcs:ignore WordPress.Security.EscapeOutput -- נבנה עם e
       <div>
         <h2 id="order-t">רוצים את זה מוכן לאירוע?</h2>
         <p>את <?php echo esc_html( $title ); ?> ועוד עשרות קינוחים אנחנו מכינים טריים לאירועים, בבר קינוחים או במגשים מוכנים. ירושלים והסביבה.</p>
-        <?php $prod = function_exists( 'hakef_m_recipe_product' ) ? hakef_m_recipe_product( $pid ) : 0; ?>
-        <?php if ( $prod && 'publish' === get_post_status( $prod ) ) : ?>
-        <p><a class="text-link" href="<?php echo esc_url( get_permalink( $prod ) ); ?>">לפרטים ולמחיר בעמוד המוצר ←</a></p>
-        <?php endif; ?>
         <p class="micro">אין וואטסאפ? <?php echo hakef_mail_order_link( $title . ' (מהמתכונים), מוכן לאירוע' ); // phpcs:ignore ?></p>
       </div>
-      <a class="btn btn--primary" href="<?php echo esc_url( hakef_wa( 'שלום, ראיתי באתר את המתכון "' . $title . '" ואשמח להצעת מחיר לאירוע' ) ); ?>" target="_blank" rel="noopener" data-wa><?php echo hakef_wa_icon(); // phpcs:ignore ?> הצעת מחיר בוואטסאפ</a>
+      <div class="recipe-order__acts">
+        <?php if ( $prod ) : ?>
+        <a class="btn btn--primary" href="<?php echo esc_url( $prod['url'] ); ?>">להזמין את <?php echo esc_html( $prod['name'] ); ?> <span aria-hidden="true">←</span></a>
+        <p class="micro recipe-order__price"><?php echo esc_html( hakef_price_text( $prod ) ); ?></p>
+        <?php endif; ?>
+        <a class="btn <?php echo $prod ? 'btn--line' : 'btn--primary'; ?>" href="<?php echo esc_url( hakef_wa( 'שלום, ראיתי באתר את המתכון "' . $title . '" ואשמח להצעת מחיר לאירוע' ) ); ?>" target="_blank" rel="noopener" data-wa><?php echo hakef_wa_icon(); // phpcs:ignore ?> הצעת מחיר בוואטסאפ</a>
+      </div>
     </div>
   </section>
 <?php

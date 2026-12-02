@@ -23,7 +23,7 @@ PRODUCTION = '--production' in sys.argv
 OUT = os.path.abspath(sys.argv[sys.argv.index('--out') + 1]) if '--out' in sys.argv else SRC_SITE
 TODAY = datetime.date.today().isoformat()
 # תאריך העדכון של מדיניות הפרטיות והצהרת הנגישות. משנים אותו רק כשהתוכן שלהן משתנה
-LEGAL_UPDATED = '2026-12-01'
+LEGAL_UPDATED = '2026-12-02'
 
 SITE = {
     'name': 'הכיף שבאפיה',
@@ -88,7 +88,12 @@ def abs_url(path):
     return SITE['url'] + '/' + urllib.parse.quote(path, safe='/#')
 
 
+WA_TAG = '(נשלח מהאתר hakef.com)'   # בכל הודעה מהאתר: כך יודעים שהפנייה הגיעה מהאתר, ואפשר לחפש "hakef" בוואטסאפ
+
+
 def wa(text=WA_DEFAULT):
+    if 'hakef.com' not in text:
+        text += '\n\n' + WA_TAG
     return 'https://wa.me/' + SITE['wa'] + '?text=' + urllib.parse.quote(text)
 
 
@@ -223,7 +228,7 @@ def layout(path, title, desc, body, extra_ld=(), og_img='og-image.jpg', preload=
                            f'  <a class="btn btn--primary" href="{href}"{attrs} tabindex="-1">{icon}{label}</a>\n</div>')
     else:
         mobile_cta_html = (f'<div class="mobile-cta" data-mobile-cta aria-hidden="true">\n'
-                           f'  <a class="btn btn--primary" href="{plan}" data-order="bar" tabindex="-1">קבלו הצעת מחיר <span aria-hidden="true">←</span></a>\n</div>')
+                           f'  <a class="btn btn--primary" href="{wa()}" target="_blank" rel="noopener" data-wa tabindex="-1">{WA_ICON} הצעת מחיר בוואטסאפ</a>\n</div>')
     doc = f'''<!doctype html>
 <html lang="he" dir="rtl">
 <head>
@@ -416,6 +421,7 @@ def build_home(products):
     body = open(os.path.join(ROOT, 'build', 'pages', 'home.html'), encoding='utf-8').read()
     body = body.replace('{{CATEGORY_CARDS}}', category_cards(''))
     body = body.replace('href="https://wa.me/972509153197"', f'href="{wa()}"')
+    body = body.replace('{{WA_ICON}}', WA_ICON)
     preload = ('<link rel="preload" as="image" href="assets/img/hero-event-tall-800.webp" media="(max-width: 760px)">\n'
                '<link rel="preload" as="image" imagesrcset="assets/img/hero-event-800.webp 800w, assets/img/hero-event-1200.webp 1200w, assets/img/hero-event-1600.webp 1600w" imagesizes="100vw" media="(min-width: 761px)">\n')
     faq_ld = {'@context': 'https://schema.org', '@type': 'FAQPage',
@@ -697,7 +703,8 @@ def build_static_pages():
                 'מדיניות הפרטיות של אתר הכיף שבאפיה: אילו פרטים נאספים, למה, איפה הם נשמרים ואיך פונים אלינו בכל שאלה.',
                 'מדיניות פרטיות', 'פרטיות', f'''
     <h2>בקשה להצעת מחיר</h2>
-    <p>כשאתם שולחים בקשה להצעת מחיר בוואטסאפ, ההודעה נפתחת אצלכם ונשלחת אלינו רק כשאתם לוחצים "שליחה".</p>
+    <p>כשאתם שולחים בקשה להצעת מחיר בוואטסאפ, ההודעה נפתחת אצלכם ונשלחת אלינו רק כשאתם לוחצים "שליחה". בסוף ההודעה מופיעה השורה "נשלח מהאתר", כדי שנדע שהגעתם דרך האתר.</p>
+    <p>כשלוחצים על כפתור וואטסאפ באתר, נספרת הלחיצה, יחד עם העמוד והמקום בעמוד שבו נלחץ הכפתור. לא נשמרים שם, טלפון, כתובת IP או כל פרט מזהה אחר.</p>
     <p>כשאתם שולחים בקשה בטופס שבאתר, נשלחים אלינו השם, הטלפון, המייל (אם מילאתם) והבקשה. הם נשמרים במערכת האתר, רק כדי שנוכל לחזור אליכם ולטפל בהזמנה, ונמחקים אוטומטית אחרי שנתיים. אפשר לבקש למחוק אותם קודם.</p>
     <h2>תגובות למתכונים</h2>
     <p>כשאתם מגיבים למתכון, נשמרים באתר השם, המייל והתגובה, וגם כתובת ה־IP וסוג הדפדפן לצורך סינון ספאם. השם והתגובה מתפרסמים מתחת למתכון אחרי אישור. המייל לא מתפרסם.</p>
@@ -708,7 +715,8 @@ def build_static_pages():
     <p>אפשר להתחבר לאתר עם חשבון Google, בלי סיסמה. בכניסה אנחנו מקבלים מ־Google רק את השם, כתובת המייל ומזהה החשבון, ושומרים אותם כחשבון באתר. כך לא צריך להקליד שם ומייל בתגובות ובהרשמה לרשימת התפוצה. אנחנו לא מקבלים את הסיסמה שלכם, ולא ניגשים לשום מידע אחר בחשבון. אפשר לבקש למחוק את החשבון בכל רגע.</p>
     <h2>שימוש בפרטים</h2>
     <p>אנחנו משתמשים בפרטים רק למטרות שמפורטות כאן, ולא מוכרים או מעבירים אותם לאף גורם אחר.</p>
-    <p>האתר שומר בדפדפן שלכם העדפה אחת בלבד: האם להפעיל אנימציות. היא נשארת במכשיר שלכם ואינה נשלחת אלינו.</p>
+    <p>האתר שומר בדפדפן שלכם את ההעדפה אם להפעיל אנימציות. בזמן הביקור הוא שומר שם גם את מה שבחרתם במתכנן הבר ומילאתם בטופס, כדי שלא יימחק במעבר בין עמודים; זה נמחק כשסוגרים את הדפדפן. כל אלה נשארים במכשיר שלכם ואינם נשלחים אלינו, עד שאתם שולחים בקשה.</p>
+    <p>מי שמתחבר לאתר מקבל עוגייה שמזכירה לאתר שהוא מחובר, ונמחקת ביציאה.</p>
     <h2>עיון, תיקון ומחיקה</h2>
     <p>אפשר לבקש לעיין בפרטים שלכם, לתקן אותם או למחוק אותם, במייל: <a class="text-link" href="mailto:{SITE["email"]}">{SITE["email"]}</a>.</p>
     <p class="micro">עדכון אחרון: {LEGAL_UPDATED}</p>''', 'מדיניות פרטיות', mobile_cta=False)

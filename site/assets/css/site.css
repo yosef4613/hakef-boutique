@@ -582,6 +582,15 @@ html[data-motion="off"] .steps { --p: 1 !important; }
 .recipe__facts span { color: var(--ink-3); font-size: 0.85rem; }
 .recipe__facts strong { font-weight: 600; }
 .recipe__print { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+/* מתכון שיש לו מוצר: "להזמין את זה מוכן" */
+.recipe__buy { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0 0 18px; padding: 14px 18px; min-height: 56px;
+  border-radius: 14px; background: var(--accent); color: var(--accent-ink); text-decoration: none; max-width: 32em; }
+.recipe__buy strong { font-weight: 700; flex: 1 1 0; min-width: 0; }
+.recipe__buy > span[aria-hidden] { margin-inline-start: auto; font-size: 1.2rem; }
+.recipe__buy-q { flex-basis: 100%; font-size: 0.9rem; opacity: 0.85; }
+.recipe__buy:hover { filter: brightness(1.05); }
+.recipe-order__acts { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: min(100%, 300px); }
+.recipe-order__price { text-align: center; margin: -4px 0 4px; }
 .recipe__media { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; background: var(--surface); }
 .recipe__media img, .recipe__media .recipe-cover { width: 100%; border-radius: 10px; aspect-ratio: 4 / 3; object-fit: cover; }
 .recipe__media .recipe-cover__title { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
@@ -888,7 +897,7 @@ h1, h2, h3 { text-wrap: balance; }   /* בלי מילה יתומה בשורה ה
 .recipe-order h2 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); margin-bottom: 6px; }
 .recipe-order p { color: var(--ink-2); max-width: 40em; }
 @media (max-width: 760px) { .recipe-order .btn { width: 100%; } }
-@media print { .recipe-order { display: none !important; } }
+@media print { .recipe-order, .recipe__buy { display: none !important; } }
 @media (max-width: 760px) {
   /* טלפון: התמונה מכסה רק את המסך הראשון, כך שהטארטלט יושב מתחת לכפתור ונראה כבר בפתיחה.
      למעלה, מאחורי הכותרת, ההאפלה נשארת חזקה */

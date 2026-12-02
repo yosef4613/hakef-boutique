@@ -97,6 +97,9 @@ function hakef_head_meta() {
 
 /* ------------------------------------------------------------------ עזרים */
 function hakef_wa( $text ) {
+	if ( false === strpos( $text, 'hakef.com' ) ) {
+		$text .= "\n\n(נשלח מהאתר hakef.com)";   // כך יודעים שהפנייה הגיעה מהאתר, ואפשר לחפש "hakef" בוואטסאפ
+	}
 	return 'https://wa.me/' . HAKEF_SITE['wa'] . '?text=' . rawurlencode( $text );
 }
 
@@ -183,7 +186,7 @@ function hakef_mobile_cta() {
 		return;
 	}
 	echo '<div class="mobile-cta" data-mobile-cta aria-hidden="true">' . "\n"
-		. '  <a class="btn btn--primary" href="/#plan" data-order="bar" tabindex="-1">קבלו הצעת מחיר <span aria-hidden="true">←</span></a>' . "\n</div>";
+		. '  <a class="btn btn--primary" href="' . esc_url( hakef_wa( 'שלום, הגעתי מהאתר של הכיף שבאפיה ואשמח לפרטים' ) ) . '" target="_blank" rel="noopener" data-wa tabindex="-1">' . hakef_wa_icon() . ' הצעת מחיר בוואטסאפ</a>' . "\n</div>";
 }
 
 /** "החל מ" (מחיר מהמחירון). בלי נתוני מוצר לגוגל: הם דורשים משלוח, החזרות ומזהה מוצר */

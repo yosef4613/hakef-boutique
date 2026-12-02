@@ -398,6 +398,7 @@ function hakef_m_tab_home() {
 		$quick .= '<a class="m-btn m-big" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => 'new' ) ) ) . '">' . hakef_m_icon( 'products' ) . ' הוספת מוצר</a>';
 	}
 	$html .= ( $quick ? '<div class="m-quick">' . $quick . '</div>' : '' ) . '<div class="m-stats">' . $stats . '</div>';
+	$html .= hakef_m_wa_card();
 
 	if ( isset( $tabs['orders'] ) ) {
 		$recent = get_posts( array( 'post_type' => 'hakef_order', 'post_status' => 'private', 'numberposts' => 3 ) );
@@ -430,6 +431,32 @@ function hakef_m_tab_home() {
 		$html .= '<section class="m-card"><h2 class="m-h2">תזכורת שבועית להעלות מתכון</h2><p>' . esc_html( $t ) . ' · <a class="text-link" href="' . esc_url( admin_url( 'edit.php?post_type=recipe&page=hakef-reminder' ) ) . '">שינוי היום והשעה</a></p></section>';
 	}
 	return $html;
+}
+
+/** פניות בוואטסאפ מהאתר: כמה לחצו, מאילו עמודים ומאיזה כפתור */
+function hakef_m_wa_card() {
+	if ( ! function_exists( 'hakef_wa_stats' ) || ! hakef_m_can( 'orders' ) ) {
+		return '';
+	}
+	$t   = hakef_wa_stats( 1 );
+	$w   = hakef_wa_stats( 7 );
+	$m   = hakef_wa_stats( 30 );
+	$out = '<section class="m-card m-wa"><h2 class="m-h2">פניות בוואטסאפ מהאתר</h2>'
+		. '<div class="m-wa__nums"><p><strong>' . (int) $t['n'] . '</strong><span>היום</span></p><p><strong>' . (int) $w['n'] . '</strong><span>7 ימים</span></p><p><strong>' . (int) $m['n'] . '</strong><span>30 יום</span></p></div>';
+	if ( $m['n'] ) {
+		$out .= '<details class="m-more"><summary>מאילו עמודים וכפתורים (30 יום)</summary><p class="m-wa__sub">לפי עמוד</p><ul class="m-mini">';
+		foreach ( array_slice( $m['pages'], 0, 8, true ) as $path => $n ) {
+			$out .= '<li>' . esc_html( hakef_wa_page_name( $path ) ) . ' <span class="m-muted">· ' . (int) $n . '</span></li>';
+		}
+		$out .= '</ul><p class="m-wa__sub">לפי כפתור</p><ul class="m-mini">';
+		$areas = hakef_wa_areas();
+		foreach ( $m['areas'] as $a => $n ) {
+			$out .= '<li>' . esc_html( isset( $areas[ $a ] ) ? $areas[ $a ] : $a ) . ' <span class="m-muted">· ' . (int) $n . '</span></li>';
+		}
+		$out .= '</ul></details>';
+	}
+	return $out . '<p class="m-help">כל הודעה מהאתר מגיעה עם השורה "(נשלח מהאתר hakef.com)". כדי למצוא את כולן: בחיפוש של וואטסאפ כותבים <strong dir="ltr">hakef</strong>. '
+		. 'כאן סופרים לחיצות על הכפתור, ולא כל לחיצה הופכת להודעה.</p></section>';
 }
 
 /** הגדרות הכתיבה האוטומטית (רק למנהלי האתר): המפתח של גוגל. המפתח עצמו לא מוצג אף פעם. */

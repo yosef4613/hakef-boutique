@@ -13,6 +13,22 @@
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
   var motionOn = function () { return root.dataset.motion !== 'off'; };
   var BUSINESS_WA = '972509153197';
+  var WA_TAG = '(נשלח מהאתר hakef.com)';   // בכל הודעה מהאתר: כך יודעים שהפנייה הגיעה מהאתר
+
+  /* ספירת לחיצות על וואטסאפ: רק העמוד והמקום בעמוד, בלי שום פרט מזהה. מוצג באזור הניהול */
+  function waCount(area) {
+    try {
+      var body = JSON.stringify({ p: location.pathname, a: area });
+      if (navigator.sendBeacon) navigator.sendBeacon('/wp-json/hakef/v1/wa', new Blob([body], { type: 'text/plain' }));
+      else fetch('/wp-json/hakef/v1/wa', { method: 'POST', body: body, keepalive: true });
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
+    if (!a) return;
+    waCount(a.closest('.mobile-cta') ? 'bottom' : a.closest('.hero') ? 'hero' : a.closest('header') ? 'header'
+      : a.closest('form') ? 'form' : a.closest('footer') ? 'footer' : 'page');
+  }, true);
   var BUSINESS_MAIL = 'r0509153197@gmail.com';
 
   /* ---------- הגדרות המתכנן: לעדכן לפי הניסיון של העסק ---------- */
@@ -431,7 +447,7 @@
       planTouched ? 'הערכה מהמתכנן: כ־' + p.total + ' יחידות (' + (p.parts || []).join('; ') + ')' + (p.cake ? ', ומומלצת עוגה מרכזית' : '') : '',
       f.notes.value.trim() ? 'הערות: ' + f.notes.value.trim() : ''
     ];
-    return lines.filter(function (l, i) { return l !== '' || i === 1; }).join('\n');
+    return lines.filter(function (l, i) { return l !== '' || i === 1; }).join('\n') + '\n\n' + WA_TAG;
   }
   function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
   function validPhone(v) {
@@ -495,6 +511,7 @@
       var done = $('[data-done]', req);
       var fb = $('[data-wa-fallback]', req);
       if (fb) fb.href = url;
+      waCount('form');
       window.open(url, '_blank', 'noopener');
       if (done) { done.hidden = false; done.focus({ preventScroll: false }); }
     });
@@ -658,7 +675,7 @@
           var labels = { name: 'שם', phone: 'טלפון', email: 'מייל', event_type: 'סוג האירוע', guests: 'מספר אורחים', date: 'תאריך', location: 'מקום', items: 'מה מזמינים', notes: 'הערות' };
           var lines = ['שלום, אשמח לקבל הצעת מחיר.', ''];
           Object.keys(labels).forEach(function (k) { if (input && input[k] !== undefined && String(input[k]).trim()) lines.push(labels[k] + ': ' + String(input[k]).trim().slice(0, 300)); });
-          var msg = lines.join('\n');
+          var msg = lines.join('\n') + '\n\n' + WA_TAG;
           return asText({ message: msg, whatsapp_url: 'https://wa.me/' + BUSINESS_WA + '?text=' + encodeURIComponent(msg), note: 'לא נשלח דבר. הלקוח צריך לפתוח את הקישור וללחוץ שליחה.' });
         }
       }

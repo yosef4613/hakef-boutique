@@ -272,3 +272,10 @@
 .m-compare__acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .m-compare__acts > * { flex: 1 1 160px; }
 .m-h3 { margin: 18px 0 6px; font-size: 1.08rem; color: var(--ink); }
+
+/* פניות בוואטסאפ מהאתר */
+.m-wa__nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.m-wa__nums p, .m-wa__nums p + p { margin: 0; padding: 10px; border-radius: 12px; background: var(--bg-2); text-align: center; }
+.m-wa__nums strong { display: block; font-size: 1.6rem; line-height: 1.2; }
+.m-wa__nums span { color: var(--ink-2); font-size: 0.92rem; }
+.m-wa__sub { margin: 10px 0 2px; color: var(--ink-2); font-weight: 700; }
