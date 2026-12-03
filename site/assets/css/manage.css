@@ -296,3 +296,12 @@
 .m-review__head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 1.1rem; }
 .m-review__item .m-field { margin-top: 10px; }
 .m-review__item textarea { width: 100%; }
+
+/* "בפרסום": גם מוצר וגם מייל */
+.m-opts { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2); }
+.m-opt { align-items: flex-start; gap: 10px; }
+.m-opt input[type=checkbox] { margin-top: 4px; }
+.m-opt__price { margin-inline-start: 34px; }
+.m-opts .m-help { margin: 0; margin-inline-start: 34px; }
+.m-opts[data-noprod] .m-opt__price + .m-help { display: none; }
+.m-opts[data-noprod] .m-opt__price { display: none; }

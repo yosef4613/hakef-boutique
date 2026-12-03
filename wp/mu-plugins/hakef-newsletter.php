@@ -111,7 +111,7 @@ function hakef_news_send_one( $rid, $email, $sub_id = 0 ) {
 }
 
 /** התחלת שליחה לכל הרשימה. מחזיר 'started', 'already', 'empty' או 'not-published' */
-function hakef_news_start( $rid ) {
+function hakef_news_start( $rid, $first = HAKEF_NEWS_BATCH ) {
 	if ( 'recipe' !== get_post_type( $rid ) || 'publish' !== get_post_status( $rid ) ) {
 		return 'not-published';
 	}
@@ -125,18 +125,18 @@ function hakef_news_start( $rid ) {
 	}
 	update_post_meta( $rid, '_hakef_news', array( 'status' => 'sending', 'total' => count( $ids ), 'sent' => 0, 'failed' => 0, 'started' => current_time( 'mysql' ), 'by' => get_current_user_id() ) );
 	update_post_meta( $rid, '_hakef_news_queue', $ids );
-	hakef_news_batch( $rid );   // המנה הראשונה מיד
+	hakef_news_batch( $rid, $first );   // המנה הראשונה מיד
 	return 'started';
 }
 
 /** מנה אחת. אם נשארו נמענים, המנה הבאה בעוד דקה */
-function hakef_news_batch( $rid ) {
+function hakef_news_batch( $rid, $size = HAKEF_NEWS_BATCH ) {
 	$queue = (array) get_post_meta( $rid, '_hakef_news_queue', true );
 	$st    = hakef_news_state( $rid );
 	if ( 'sending' !== $st['status'] ) {
 		return;
 	}
-	$now = array_splice( $queue, 0, HAKEF_NEWS_BATCH );
+	$now = array_splice( $queue, 0, max( 1, (int) $size ) );
 	update_post_meta( $rid, '_hakef_news_queue', $queue );   // קודם מסמנים, כדי שמנה כפולה לא תשלח שוב
 	foreach ( $now as $sid ) {
 		if ( 'active' !== get_post_meta( $sid, '_hs_status', true ) ) {
@@ -151,6 +151,7 @@ function hakef_news_batch( $rid ) {
 		delete_post_meta( $rid, '_hakef_news_queue' );
 	} elseif ( ! wp_next_scheduled( 'hakef_news_batch', array( (int) $rid ) ) ) {
 		wp_schedule_single_event( time() + MINUTE_IN_SECONDS, 'hakef_news_batch', array( (int) $rid ) );
+		spawn_cron();   // רוב עמודי האתר סטטיים, אז מעירים את התזמון של וורדפרס
 	}
 	update_post_meta( $rid, '_hakef_news', $st );
 }

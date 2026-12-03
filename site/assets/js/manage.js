@@ -298,6 +298,14 @@
     }
   });
 
+  /* ---------- "בפרסום": בלי מוצר, אין צורך במחיר */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-opt-product]'), function (cb) {
+    var box = cb.closest('.m-opts');
+    var sync = function () { if (cb.checked) box.removeAttribute('data-noprod'); else box.setAttribute('data-noprod', ''); };
+    cb.addEventListener('change', sync);
+    sync();
+  });
+
   /* ---------- יציאה מטופס עם שינויים שלא נשמרו */
   Array.prototype.forEach.call(document.querySelectorAll('[data-m-form]'), function (f) {
     f.addEventListener('input', function () { dirty = true; });
