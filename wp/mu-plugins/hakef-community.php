@@ -514,7 +514,7 @@ function hakef_news_box( $back ) {
 			. '<button class="btn btn--line" type="submit">כן, להסיר אותי</button></form></aside>';
 	}
 	$done  = isset( $messages[ $code ] ) && $messages[ $code ][2];
-	$html .= '<p class="news__text">מדי פעם נשלח מתכון חדש מהמטבח, וגם עדכונים והצעות לקראת חגים ואירועים. בלי הצפה, ואפשר להסיר בכל רגע.</p>';
+	$html .= '<p class="news__text">כל שבוע מתכון חדש מהמטבח, ומדי פעם עדכונים והצעות לקראת חגים ואירועים. בלי הצפה, ואפשר להסיר בכל רגע.</p>';
 	if ( isset( $messages[ $code ] ) ) {
 		$html .= hakef_notice( esc_html( $messages[ $code ][0] ), $messages[ $code ][1] );
 	}

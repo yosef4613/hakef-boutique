@@ -103,7 +103,8 @@
   var waFloat = $('.wa-float');
   var mainAction = $('.hero__action') || $('.page-head .btn') || $('.product__cta') || $('.contact-card .btn');
   var planSection = $('#plan');
-  var mainGone = !mainAction, planVisible = false;
+  var newsBox = $('#news');   // תיבת ההרשמה לרשימת התפוצה: גם בה יש כפתור משלה
+  var mainGone = !mainAction, planVisible = false, newsVisible = false;
   function setFloating(el, show) {
     if (!el) return;
     el.classList.toggle('is-visible', show);
@@ -111,7 +112,7 @@
     (el.tagName === 'A' ? [el] : $$('a', el)).forEach(function (a) { a.tabIndex = show ? 0 : -1; });
   }
   function updateFloating() {
-    var show = mainGone && !planVisible;
+    var show = mainGone && !planVisible && !newsVisible;
     setFloating(mobileCta, show);
     setFloating(waFloat, show);
   }
@@ -131,6 +132,7 @@
   if ('IntersectionObserver' in window) {
     if (mainAction) new IntersectionObserver(function (e) { mainGone = !e[0].isIntersecting && e[0].boundingClientRect.top < 0; updateFloating(); }).observe(mainAction);
     if (planSection) new IntersectionObserver(function (e) { planVisible = e[0].isIntersecting; updateFloating(); }, { rootMargin: '0px 0px -30% 0px' }).observe(planSection);
+    if (newsBox) new IntersectionObserver(function (e) { newsVisible = e[0].isIntersecting; updateFloating(); }).observe(newsBox);
   } else if (mainAction) {
     mainGone = true;
   }

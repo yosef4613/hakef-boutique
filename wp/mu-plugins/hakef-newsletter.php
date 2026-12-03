@@ -156,3 +156,12 @@ function hakef_news_batch( $rid, $size = HAKEF_NEWS_BATCH ) {
 	update_post_meta( $rid, '_hakef_news', $st );
 }
 add_action( 'hakef_news_batch', 'hakef_news_batch' );
+
+/* קישור קצר להרשמה (לסטטוס בוואטסאפ ולהודעות): hakef.com/join מוביל לתיבת ההרשמה בעמוד המתכונים */
+add_action( 'parse_request', function () {
+	$path = trim( (string) wp_parse_url( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '', PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	if ( 'join' === strtolower( $path ) ) {
+		wp_safe_redirect( get_post_type_archive_link( 'recipe' ) . '#news', 302 );
+		exit;
+	}
+}, 0 );
