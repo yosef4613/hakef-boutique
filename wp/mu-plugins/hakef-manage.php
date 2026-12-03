@@ -111,6 +111,7 @@ function hakef_m_icon( $name ) {
 		'recipes'  => '<path d="M6 4h10.5A2.5 2.5 0 0 1 19 6.5V20H8.5A2.5 2.5 0 0 1 6 17.5z"/><path d="M6 17.5A2.5 2.5 0 0 1 8.5 15H19"/>',
 		'products' => '<path d="M4 20h16M5.5 20v-7h13v7M5.5 16.5c2 1.2 4.3 1.2 6.5 0s4.5-1.2 6.5 0M9 13v-2.5M15 13v-2.5M12 13V9.5"/>',
 		'camera'   => '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+		'mail'     => '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
 		'magic'    => '<path d="M5 19 15.5 8.5M14 5l.8 1.7L16.5 7.5l-1.7.8L14 10l-.8-1.7-1.7-.8 1.7-.8zM19 11l.6 1.4 1.4.6-1.4.6L19 15l-.6-1.4-1.4-.6 1.4-.6zM8 3l.6 1.4L10 5l-1.4.6L8 7l-.6-1.4L6 5l1.4-.6z"/>',
 	);
 	return '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
@@ -309,6 +310,13 @@ function hakef_m_notice() {
 		'ai-removed'  => array( 'הכתיבה האוטומטית כובתה.', 'ok' ),
 		'ai-bad'      => array( 'גוגל לא קיבלה את המפתח. בדקו שהעתקתם את כולו, ונסו שוב.', 'error' ),
 		'ai-unreach'  => array( 'לא הצלחנו לבדוק את המפתח כרגע. נסו שוב בעוד דקה.', 'error' ),
+		'desc-applied' => array( 'התיאורים עודכנו באתר. התיאורים הקודמים נשמרו בגיבוי.', 'ok' ),
+		'desc-dropped' => array( 'ההצעות נמחקו. התיאורים הנוכחיים נשארו כמו שהם.', 'ok' ),
+		'news-started' => array( 'השליחה התחילה. היא ממשיכה לבד במנות קטנות, ואפשר לסגור את הדף.', 'ok' ),
+		'news-test'    => array( 'מייל בדיקה נשלח אלייך. כדאי להציץ בתיבה (ולפעמים גם בקידומי מכירות או בספאם).', 'ok' ),
+		'news-already' => array( 'המתכון הזה כבר נשלח לרשימה.', 'error' ),
+		'news-empty'   => array( 'אין עדיין נרשמים פעילים לרשימה.', 'error' ),
+		'news-failed'  => array( 'המייל לא נשלח. נסו שוב בעוד רגע.', 'error' ),
 		'recipe-only' => array( 'בסדר, זה נשאר רק מתכון. אפשר להעלות אותו כמוצר מתי שרוצים, מעמוד העריכה שלו.', 'ok' ),
 		'no-title'    => array( 'חסר שם. כתבו שם ונסו שוב.', 'error' ),
 		'no-cat'      => array( 'צריך לבחור קטגוריה.', 'error' ),
@@ -358,12 +366,12 @@ function hakef_m_render() {
 			}
 			break;
 		case 'products':
-			$body = '' !== $edit ? hakef_m_product_form( 'new' === $edit ? 0 : (int) $edit ) : hakef_m_tab_products();
+			$body = '' !== $edit ? hakef_m_product_form( 'new' === $edit ? 0 : (int) $edit ) : ( ! empty( $_GET['review'] ) ? hakef_m_review_form() : hakef_m_tab_products() ); // phpcs:ignore WordPress.Security.NonceVerification
 			break;
 		default:
 			$body = hakef_m_tab_home();
 	}
-	hakef_m_doc( $tabs[ $tab ][0], hakef_m_notice() . $body, $tab, true, '' !== $edit && in_array( $tab, array( 'recipes', 'products' ), true ) );
+	hakef_m_doc( $tabs[ $tab ][0], hakef_m_notice() . $body, $tab, true, ( '' !== $edit && in_array( $tab, array( 'recipes', 'products' ), true ) ) || ( 'products' === $tab && ! empty( $_GET['review'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
 }
 
 function hakef_m_tab_home() {
@@ -391,6 +399,13 @@ function hakef_m_tab_home() {
 	if ( ! empty( $tabs['comments'][2] ) ) {
 		$n     = (int) $tabs['comments'][2];
 		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'comments' ) ) . '">' . hakef_m_icon( 'comments' ) . '<span>' . ( 1 === $n ? 'תגובה אחת מחכה לאישור' : $n . ' תגובות מחכות לאישור' ) . '</span><i aria-hidden="true">←</i></a>';
+	}
+	$np = hakef_m_can( 'products' ) ? count( hakef_m_proposals() ) : 0;
+	if ( $np ) {
+		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'products', array( 'review' => 1 ) ) ) . '">' . hakef_m_icon( 'magic' ) . '<span>' . $np . ' תיאורים חדשים למוצרים מחכים לאישור</span><i aria-hidden="true">←</i></a>';
+	}
+	foreach ( hakef_m_recipes_to_send() as $r ) {
+		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'recipes', array( 'edit' => $r->ID ) ) . '#news' ) . '">' . hakef_m_icon( 'mail' ) . '<span>לשלוח את "' . esc_html( $r->post_title ) . '" לרשימת התפוצה?</span><i aria-hidden="true">←</i></a>';
 	}
 	foreach ( hakef_m_recipes_to_offer() as $r ) {
 		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'recipes', array( 'offer' => $r->ID ) ) ) . '">' . hakef_m_icon( 'products' ) . '<span>להעלות את "' . esc_html( $r->post_title ) . '" גם כמוצר? רק לכתוב מחיר</span><i aria-hidden="true">←</i></a>';
@@ -655,8 +670,10 @@ function hakef_m_thumb( $post_id, $fallback = '' ) {
 }
 
 function hakef_m_tab_recipes() {
+	$just  = isset( $_GET['done'], $_GET['view_id'] ) && 'published' === $_GET['done'] ? (int) $_GET['view_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
+	$card  = $just && 'recipe' === get_post_type( $just ) ? hakef_m_news_card( $just ) : '';
 	$posts = get_posts( array( 'post_type' => 'recipe', 'post_status' => array( 'publish', 'draft', 'pending', 'future' ), 'numberposts' => 200 ) );
-	$html  = '<div class="m-head"><h1 class="m-h1">מתכונים</h1><a class="btn btn--primary" href="' . esc_url( hakef_m_url( 'recipes', array( 'edit' => 'new' ) ) ) . '">+ מתכון חדש</a></div>';
+	$html  = $card . '<div class="m-head"><h1 class="m-h1">מתכונים</h1><a class="btn btn--primary" href="' . esc_url( hakef_m_url( 'recipes', array( 'edit' => 'new' ) ) ) . '">+ מתכון חדש</a></div>';
 	if ( ! $posts ) {
 		return $html . '<p class="m-empty">עדיין אין מתכונים.</p>';
 	}
@@ -689,6 +706,9 @@ function hakef_m_recipe_form( $id ) {
 			$html .= '<p class="m-linked"><a class="m-btn" href="' . esc_url( hakef_m_url( 'recipes', array( 'offer' => $id ) ) ) . '">' . hakef_m_icon( 'products' ) . ' להעלות גם כמוצר להזמנה</a></p>';
 		}
 	}
+	if ( $id ) {
+		$html .= hakef_m_news_card( $id );
+	}
 	$html .= hakef_m_form_open( 'recipe_save', $id, true )
 		. hakef_m_field( 'title', 'שם המתכון', $post ? $post->post_title : '', 'text', '', 'required maxlength="120"' )
 		. hakef_m_photo_field( $id && has_post_thumbnail( $id ) ? get_the_post_thumbnail( $id, 'medium', array( 'alt' => '' ) ) : '', $id && has_post_thumbnail( $id ), 'recipe' );
@@ -714,6 +734,40 @@ function hakef_m_recipe_form( $id ) {
 		$html .= '<div class="m-danger">' . hakef_m_action( 'recipe_delete', array( 'id' => $id ), 'מחיקת המתכון', 'm-link-danger', 'למחוק את המתכון "' . $post->post_title . '"?' ) . '</div>';
 	}
 	return $html;
+}
+
+/* ---------------- מייל עדכון על מתכון חדש לרשימת התפוצה */
+function hakef_m_news_card( $rid ) {
+	if ( ! function_exists( 'hakef_news_state' ) || ! hakef_m_can( 'list' ) || 'publish' !== get_post_status( $rid ) ) {
+		return '';
+	}
+	$st   = hakef_news_state( $rid );
+	$html = '<section class="m-card m-news" id="news"><h2 class="m-h2">' . hakef_m_icon( 'mail' ) . ' מייל לרשימת התפוצה</h2>';
+	if ( 'sent' === $st['status'] ) {
+		return $html . '<p><strong>נשלח</strong> ' . ( 1 === (int) $st['sent'] ? 'לנרשם אחד' : 'ל־' . (int) $st['sent'] . ' נרשמים' ) . ( ! empty( $st['finished'] ) ? ', ' . esc_html( hakef_m_date( $st['finished'] ) ) : '' ) . '.'
+			. ( $st['failed'] ? ' <span class="m-muted">(' . (int) $st['failed'] . ' לא נשלחו)</span>' : '' ) . '</p></section>';
+	}
+	if ( 'sending' === $st['status'] ) {
+		return $html . '<p><strong>בשליחה:</strong> ' . (int) ( $st['sent'] + $st['failed'] ) . ' מתוך ' . (int) $st['total'] . '. השליחה ממשיכה לבד, אפשר לסגור את הדף.</p></section>';
+	}
+	$n = count( hakef_news_active_ids() );
+	if ( ! $n ) {
+		return $html . '<p class="m-muted">עדיין אין נרשמים פעילים לרשימה, אז אין למי לשלוח.</p></section>';
+	}
+	return $html . '<p>מייל מעוצב עם התמונה, התקציר וקישור למתכון, ' . ( 1 === $n ? '<strong>לנרשם אחד</strong> שאישר' : 'ל־<strong>' . $n . '</strong> נרשמים שאישרו' ) . ' לקבל עדכונים.</p>'
+		. '<div class="m-news__acts">'
+		. hakef_m_action( 'news_send', array( 'id' => $rid ), 'לשלוח לכל הרשימה', 'btn btn--primary', 'לשלוח עכשיו את "' . get_the_title( $rid ) . '" ' . ( 1 === $n ? 'לנרשם אחד' : 'ל־' . $n . ' נרשמים' ) . '? אי אפשר לבטל אחרי שהשליחה מתחילה.' )
+		. hakef_m_action( 'news_test', array( 'id' => $rid ), 'לשלוח קודם אליי לבדיקה', 'm-btn' )
+		. '</div></section>';
+}
+
+/** מתכונים מהשבוע האחרון שעוד לא נשלחו לרשימה (לתזכורת בדף הבית) */
+function hakef_m_recipes_to_send() {
+	if ( ! function_exists( 'hakef_news_state' ) || ! hakef_m_can( 'list' ) ) {
+		return array();
+	}
+	$posts = get_posts( array( 'post_type' => 'recipe', 'post_status' => 'publish', 'numberposts' => 5, 'date_query' => array( array( 'after' => '7 days ago' ) ) ) );
+	return array_slice( array_values( array_filter( $posts, function ( $p ) { return 'none' === hakef_news_state( $p->ID )['status']; } ) ), 0, 1 );
 }
 
 /* ---------------- מתכון שהופך גם למוצר: אחרי פרסום מתכון האתר שואל, ונשאר רק לכתוב מחיר */
@@ -779,6 +833,7 @@ function hakef_m_product_offer( $rid ) {
 	}
 	$img = has_post_thumbnail( $rid ) ? get_the_post_thumbnail( $rid, 'medium', array( 'alt' => '', 'loading' => 'eager', 'sizes' => '88px' ) ) : '';
 	return $back
+		. hakef_m_news_card( $rid )
 		. '<section class="m-card m-offer">'
 		. '<h1 class="m-h1">להעלות גם כמוצר להזמנה?</h1>'
 		. '<div class="m-offer__item">' . ( $img ? '<span class="m-thumb m-thumb--big">' . $img . '</span>' : '' ) . '<strong>' . esc_html( $r->post_title ) . '</strong></div>'
@@ -805,10 +860,48 @@ function hakef_m_product_offer( $rid ) {
 		. '</section>';
 }
 
+/* ---------------- תיאורים חדשים למוצרים שמחכים לאישור (הוכנו מראש, נבדקו ביד) */
+function hakef_m_proposals() {
+	$out = array();
+	foreach ( (array) get_option( 'hakef_desc_proposals', array() ) as $pid => $x ) {
+		if ( 'hakef_product' === get_post_type( $pid ) && in_array( get_post_status( $pid ), array( 'publish', 'draft' ), true ) ) {
+			$out[ (int) $pid ] = $x;
+		}
+	}
+	return $out;
+}
+
+function hakef_m_review_form() {
+	$props = hakef_m_proposals();
+	$html  = '<p><a class="m-back" href="' . esc_url( hakef_m_url( 'products' ) ) . '">→ לכל המוצרים</a></p>'
+		. '<h1 class="m-h1">תיאורים חדשים למוצרים</h1>';
+	if ( ! $props ) {
+		return $html . '<p class="m-empty">אין תיאורים שמחכים לאישור.</p>';
+	}
+	$html .= '<p class="m-sub">תיאורים מלאים יותר עוזרים ללקוחות להבין מה מקבלים, ועוזרים לאתר להופיע בגוגל. כדאי לעבור עליהם: אפשר לתקן כל מילה, ולהוריד את הסימון ממוצר שלא רוצים לשנות.</p>'
+		. hakef_m_form_open( 'desc_apply' ) . '<ol class="m-review">';
+	foreach ( $props as $pid => $x ) {
+		$p     = hakef_product( $pid );
+		$html .= '<li class="m-card m-review__item">'
+			. '<div class="m-review__head"><span class="m-thumb">' . hakef_product_img( $p, '64px' ) . '</span><strong>' . esc_html( $p['name'] ) . '</strong></div>'
+			. '<label class="m-check"><input type="checkbox" name="pa[' . $pid . ']" value="1" checked> לעדכן את המוצר הזה</label>'
+			. '<div class="m-field"><label class="m-label" for="ps' . $pid . '">תיאור קצר (בכרטיס ובגוגל)</label><textarea id="ps' . $pid . '" name="ps[' . $pid . ']" rows="3" maxlength="220">' . esc_textarea( $x['short'] ) . '</textarea></div>'
+			. '<div class="m-field"><label class="m-label" for="pd' . $pid . '">תיאור מלא (בעמוד המוצר)</label><textarea id="pd' . $pid . '" name="pd[' . $pid . ']" rows="8">' . esc_textarea( $x['desc'] ) . '</textarea></div>'
+			. '<details class="m-more"><summary>התיאור שיש היום</summary><p class="m-muted">' . esc_html( $p['short'] ) . '</p>'
+			. implode( '', array_map( function ( $t ) { return '<p class="m-muted">' . esc_html( $t ) . '</p>'; }, $p['desc'] ) ) . '</details>'
+			. '</li>';
+	}
+	return $html . '</ol><div class="m-form__actions"><button class="btn btn--primary" type="submit">לעדכן את המסומנים</button>'
+		. '<a class="m-btn m-btn--big" href="' . esc_url( hakef_m_url( 'products' ) ) . '">אחר כך</a></div></form>'
+		. '<div class="m-danger">' . hakef_m_action( 'desc_reject', array(), 'לוותר על כל ההצעות', 'm-link-danger', 'לוותר על כל התיאורים החדשים? התיאורים הנוכחיים יישארו.' ) . '</div>';
+}
+
 /* ---------------- מוצרים */
 function hakef_m_tab_products() {
 	$all  = hakef_products( '', array( 'publish', 'draft' ) );
-	$html = '<div class="m-head"><h1 class="m-h1">מוצרים</h1><a class="btn btn--primary" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => 'new' ) ) ) . '">+ מוצר חדש</a></div>'
+	$np   = count( hakef_m_proposals() );
+	$html = ( $np ? '<a class="m-todo" href="' . esc_url( hakef_m_url( 'products', array( 'review' => 1 ) ) ) . '">' . hakef_m_icon( 'magic' ) . '<span>' . $np . ' תיאורים חדשים למוצרים מחכים לאישור</span><i aria-hidden="true">←</i></a>' : '' )
+		. '<div class="m-head"><h1 class="m-h1">מוצרים</h1><a class="btn btn--primary" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => 'new' ) ) ) . '">+ מוצר חדש</a></div>'
 		. '<p class="m-sub">כל שינוי כאן מופיע מיד באתר: בעמוד המוצר, בקטגוריה, ב"כל המוצרים" ובמחירון.</p>';
 	foreach ( hakef_cats() as $c ) {
 		$items = array_values( array_filter( $all, function ( $p ) use ( $c ) { return $p['cat'] === $c['slug']; } ) );
@@ -931,6 +1024,54 @@ function hakef_m_handle() {
 	}
 	$do = sanitize_key( hakef_m_post( 'do' ) );
 	$id = (int) hakef_m_post( 'id' );
+
+	/* תיאורים חדשים: עדכון המסומנים (עם גיבוי של הקודם), או ויתור על כולם */
+	if ( 'desc_apply' === $do || 'desc_reject' === $do ) {
+		if ( ! hakef_m_can( 'products' ) ) {
+			hakef_m_back( 'products', array( 'done' => 'denied' ) );
+		}
+		if ( 'desc_reject' === $do ) {
+			delete_option( 'hakef_desc_proposals' );
+			hakef_m_back( 'products', array( 'done' => 'desc-dropped' ) );
+		}
+		$props = hakef_m_proposals();
+		$apply = isset( $_POST['pa'] ) ? array_map( 'intval', array_keys( (array) wp_unslash( $_POST['pa'] ) ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$ps    = isset( $_POST['ps'] ) ? (array) wp_unslash( $_POST['ps'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$pd    = isset( $_POST['pd'] ) ? (array) wp_unslash( $_POST['pd'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		foreach ( $apply as $pid ) {
+			if ( ! isset( $props[ $pid ] ) ) {
+				continue;
+			}
+			$short = trim( preg_replace( '/\s+/u', ' ', sanitize_textarea_field( isset( $ps[ $pid ] ) ? $ps[ $pid ] : $props[ $pid ]['short'] ) ) );
+			$desc  = trim( sanitize_textarea_field( isset( $pd[ $pid ] ) ? $pd[ $pid ] : $props[ $pid ]['desc'] ) );
+			if ( '' === $short ) {
+				continue;
+			}
+			update_post_meta( $pid, '_hp_short_prev', get_post_meta( $pid, '_hp_short', true ) );   // גיבוי
+			update_post_meta( $pid, '_hp_desc_prev', get_post_meta( $pid, '_hp_desc', true ) );
+			update_post_meta( $pid, '_hp_short', mb_substr( $short, 0, 220 ) );
+			update_post_meta( $pid, '_hp_desc', $desc );
+			unset( $props[ $pid ] );
+		}
+		update_option( 'hakef_desc_proposals', $props, false );
+		hakef_m_back( 'products', array( 'done' => 'desc-applied' ) );
+	}
+
+	/* מייל עדכון על מתכון: לכל הרשימה, או קודם אליי לבדיקה */
+	if ( 'news_send' === $do || 'news_test' === $do ) {
+		if ( ! hakef_m_can( 'list' ) || 'recipe' !== get_post_type( $id ) || ! function_exists( 'hakef_news_start' ) ) {
+			hakef_m_back( 'recipes', array( 'done' => 'denied' ) );
+		}
+		$back = hakef_m_url( 'recipes', array( 'edit' => $id ) );
+		if ( 'news_test' === $do ) {
+			$ok = hakef_news_send_one( $id, wp_get_current_user()->user_email );
+			wp_safe_redirect( add_query_arg( 'done', $ok ? 'news-test' : 'news-failed', $back ) . '#news' );
+			exit;
+		}
+		$r = hakef_news_start( $id );
+		wp_safe_redirect( add_query_arg( 'done', 'started' === $r ? 'news-started' : ( 'already' === $r ? 'news-already' : 'news-empty' ), $back ) . '#news' );
+		exit;
+	}
 
 	/* מחיקת קטגוריה שנוספה מאזור הניהול, רק כשאין בה מוצרים */
 	if ( 'cat_delete' === $do ) {

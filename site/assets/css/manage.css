@@ -283,3 +283,16 @@
 /* הצעה לקטגוריה חדשה */
 .m-newcat { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--bg-2); color: var(--ink); border-inline-start: 4px solid var(--accent); }
 .m-newcat[hidden] { display: none; }
+
+/* מייל לרשימת התפוצה */
+.m-news .m-h2 { display: flex; align-items: center; gap: 8px; }
+.m-news .m-h2 svg { color: var(--accent); flex: none; }
+.m-news__acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.m-news__acts .m-inline { flex: 1 1 200px; }
+.m-news__acts .m-inline > * { width: 100%; }
+
+/* תיאורים חדשים לאישור */
+.m-review { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.m-review__head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 1.1rem; }
+.m-review__item .m-field { margin-top: 10px; }
+.m-review__item textarea { width: 100%; }
