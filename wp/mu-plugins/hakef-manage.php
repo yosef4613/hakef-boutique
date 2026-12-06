@@ -304,6 +304,12 @@ function hakef_m_notice() {
 		'order-new'   => array( 'ההזמנה חזרה לרשימת החדשות.', 'ok' ),
 		'order-gone'  => array( 'ההזמנה נמחקה.', 'ok' ),
 		'notify-saved' => array( 'נשמר. מעכשיו המייל על הזמנה חדשה יישלח למי שסימנתם.', 'ok' ),
+		'wan-saved'   => array( 'מחובר! נשלחה הודעת בדיקה בוואטסאפ. מעכשיו כל הזמנה חדשה מהטופס מגיעה גם לשם.', 'ok' ),
+		'wan-test'    => array( 'הודעת בדיקה נשלחה. היא אמורה להגיע לוואטסאפ תוך כמה שניות.', 'ok' ),
+		'wan-removed' => array( 'נותק. המייל על הזמנות ממשיך להגיע כרגיל.', 'ok' ),
+		'wan-phone'   => array( 'המספר שמקבל את ההודעות לא נראה תקין. כתבו מספר נייד, למשל 050-1234567.', 'error' ),
+		'wan-url'     => array( 'הכתובת (apiUrl) לא נראית כמו כתובת של GREEN-API. העתיקו אותה מהכרטיס ב־console.green-api.com, או השאירו ריק.', 'error' ),
+		'wan-same'    => array( 'המספר שחובר לשירות הוא אותו מספר שאמור לקבל את ההודעות. צריך לחבר לשירות מספר אחר (למשל של אלחנן), שישלח אל המספר הזה.', 'error' ),
 		'product-made' => array( 'המוצר עלה לאתר.' . $link . ( $view ? ' · <a class="text-link" href="' . esc_url( hakef_m_url( 'products', array( 'edit' => $view ) ) ) . '">עריכת המוצר</a>' : '' ), 'ok' ),
 		'bg-saved'    => array( 'נשמר. מעכשיו "רקע אחיד" ישתמש ברקע הזה.', 'ok' ),
 		'ai-saved'    => array( 'המפתח נשמר ונבדק. מעכשיו תיאורים ותקצירים נכתבים לבד.', 'ok' ),
@@ -324,6 +330,9 @@ function hakef_m_notice() {
 		'denied'      => array( 'אין הרשאה לפעולה הזו.', 'error' ),
 		'missing'     => array( 'הפריט לא נמצא. אולי כבר נמחק.', 'error' ),
 	);
+	if ( 0 === strpos( $done, 'wan-e-' ) && function_exists( 'hakef_wan_explain' ) ) {
+		$msgs[ $done ] = array( 'לא התחבר. ' . hakef_wan_explain( substr( $done, 6 ) ), 'error' );
+	}
 	if ( ! isset( $msgs[ $done ] ) ) {
 		return '';
 	}
@@ -556,6 +565,7 @@ function hakef_m_tab_orders() {
 		$chips .= '<a class="m-chip' . ( $k === $view ? ' is-on' : '' ) . '" href="' . esc_url( hakef_m_url( 'orders', array( 'view' => $k ) ) ) . '"' . ( $k === $view ? ' aria-current="page"' : '' ) . '>' . esc_html( $l ) . '</a>';
 	}
 	$html = '<h1 class="m-h1">הזמנות מהאתר</h1><p class="m-sub">בקשות להצעת מחיר שנשלחו בטופס באתר. בקשות בוואטסאפ מגיעות ישירות לוואטסאפ.</p>'
+		. hakef_m_wa_notify_box()
 		. hakef_m_notify_box()
 		. '<nav class="m-chips" aria-label="סינון">' . $chips . '</nav>';
 	if ( ! $posts ) {
@@ -590,6 +600,52 @@ function hakef_m_tab_orders() {
 	return $html . '</ul>';
 }
 
+/** וואטסאפ על כל הזמנה חדשה: חיבור חד־פעמי (GREEN-API), בדיקה וניתוק */
+function hakef_m_wa_notify_box() {
+	if ( ! hakef_m_can( 'orders' ) || ! function_exists( 'hakef_wan_on' ) ) {
+		return '';
+	}
+	$o    = hakef_wan_get();
+	$to   = $o['to'] ? $o['to'] : ( defined( 'HAKEF_SITE' ) && ! empty( HAKEF_SITE['wa'] ) ? HAKEF_SITE['wa'] : '972509153197' );
+	$form = function ( $label ) use ( $o, $to ) {
+		return hakef_m_form_open( 'wan_save' )
+			. hakef_m_field( 'wan_to', 'מספר הוואטסאפ שמקבל את ההודעות (של רחלי)', hakef_wan_local( $to ), 'text', '', 'dir="ltr" inputmode="tel" autocomplete="off" required placeholder="050-0000000"' )
+			. hakef_m_field( 'wan_api', 'apiUrl', HAKEF_WAN_API === $o['api'] ? '' : $o['api'], 'text', 'מהכרטיס של ה־instance. אם אין, משאירים ריק.', 'dir="ltr" inputmode="url" autocomplete="off" spellcheck="false" maxlength="120" placeholder="https://..."' )
+			. hakef_m_field( 'wan_id', 'idInstance', $o['id'], 'text', '', 'dir="ltr" inputmode="numeric" autocomplete="off" spellcheck="false" required maxlength="20" placeholder="1101000001"' )
+			. hakef_m_field( 'wan_token', 'apiTokenInstance', '', 'text', $o['token'] ? 'שמור. משאירים ריק כדי להשאיר אותו כמו שהוא.' : '', 'dir="ltr" autocomplete="off" spellcheck="false" maxlength="120"' . ( $o['token'] ? '' : ' required' ) . ' placeholder="' . ( $o['token'] ? '•••• ' . esc_attr( substr( $o['token'], -4 ) ) : 'הקוד הארוך מהכרטיס' ) . '"' )
+			. '<button class="btn btn--primary" type="submit">' . esc_html( $label ) . '</button></form>';
+	};
+	if ( hakef_wan_on() ) {
+		$state = hakef_wan_state();
+		$warn  = in_array( $state, array( 'authorized', 'fail', 'starting' ), true ) ? '' : '<p class="m-notice m-notice--error">' . esc_html( hakef_wan_explain( $state ) ) . '</p>';
+		$log   = (array) get_option( 'hakef_wa_notify_log', array() );
+		$last  = '';
+		if ( $log ) {
+			$last = '<p class="m-label">שליחות אחרונות</p><ul class="m-mini">';
+			foreach ( array_slice( $log, 0, 4 ) as $l ) {
+				$last .= '<li>' . esc_html( hakef_m_date( $l['t'] ) ) . ' · ' . ( $l['ok'] ? 'נשלחה' : '<strong>לא נשלחה</strong>' ) . ' · <span class="m-muted">' . esc_html( $l['w'] ) . '</span></li>';
+			}
+			$last .= '</ul>';
+		}
+		$from = $o['from'] ? ' מ־<span dir="ltr">' . esc_html( hakef_wan_local( $o['from'] ) ) . '</span>' : '';
+		return '<details class="m-card m-notify" id="wa"' . ( $warn ? ' open' : '' ) . '><summary><strong>וואטסאפ על כל הזמנה חדשה</strong> <span class="m-muted">' . ( $warn ? '<strong>יש תקלה</strong>' : 'מחובר' ) . ' · נשלח' . $from . ' אל <span dir="ltr">' . esc_html( hakef_wan_local( $o['to'] ) ) . '</span> · בדיקה ושינוי</span></summary>'
+			. $warn
+			. '<p class="m-help">על כל הזמנה מהטופס באתר נשלחת הודעת וואטסאפ עם השם, הטלפון והבקשה. המייל ממשיך להגיע תמיד, גם אם הוואטסאפ לא יצא.</p>'
+			. $last
+			. '<div class="m-actions">' . hakef_m_action( 'wan_test', array(), 'שליחת הודעת בדיקה', 'm-btn' )
+			. hakef_m_action( 'wan_save', array( 'remove' => '1' ), 'ניתוק', 'm-link-danger', 'להפסיק לשלוח וואטסאפ על הזמנות? (המייל ימשיך להגיע)' ) . '</div>'
+			. '<details class="m-more"><summary>החלפת המספרים או הפרטים</summary>' . $form( 'שמירה ושליחת בדיקה' ) . '</details></details>';
+	}
+	return '<details class="m-card m-notify" id="wa"><summary><strong>וואטסאפ על כל הזמנה חדשה</strong> <span class="m-muted">לא מחובר · לחיבור</span></summary>'
+		. '<p>ההודעות יוצאות מהוואטסאפ של מספר אחר במשפחה (למשל של אלחנן) אל הוואטסאפ של רחלי. מחברים פעם אחת, עם מחשב והטלפון של מי ששולח:</p><ol class="m-steps">'
+		. '<li>במחשב נכנסים ל־<a class="text-link" href="' . esc_url( HAKEF_WAN_CONSOLE ) . '" target="_blank" rel="noopener" dir="ltr">console.green-api.com</a> ונרשמים.</li>'
+		. '<li>לוחצים <span dir="ltr">"Create an instance"</span>, בוחרים בתוכנית החינמית <span dir="ltr">Developer</span>, ומחכים 2 דקות.</li>'
+		. '<li>בטלפון של מי ששולח: וואטסאפ, "מכשירים מקושרים", "קישור מכשיר", וסורקים את הקוד שמופיע במחשב.</li>'
+		. '<li>מעתיקים מהכרטיס של ה־instance את שלושת הפרטים, ומדביקים כאן.</li></ol>'
+		. $form( 'חיבור ושליחת בדיקה' )
+		. '<p class="m-help">חשוב לדעת: זה שירות לא רשמי. השירות מחובר לוואטסאפ של המספר השולח כמו "מכשיר מקושר", ויש לו גישה לכל השיחות שלו. ההודעות על הזמנות יופיעו בטלפון השולח כאילו נשלחו ממנו. וואטסאפ עלול לחסום מספר שמחובר לשירות כזה. בתוכנית החינמית אפשר לתקשר עם 3 שיחות בחודש.</p></details>';
+}
+
 /** מי מקבל מייל על כל הזמנה חדשה (רק מנהלים יכולים לשנות) */
 function hakef_m_notify_box() {
 	if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'hakef_order_recipients' ) ) {
@@ -616,16 +672,38 @@ function hakef_m_notify_box() {
 }
 
 /* ---------------- תגובות */
+/** מי כתב: המייל, והאם נכתב מחשבון באתר (ומאיזה). כדי שיהיה ברור את מה מאשרים */
+function hakef_m_comment_who( WP_Comment $c, $team ) {
+	$lines = array();
+	if ( $c->comment_author_email ) {
+		$lines[] = 'מייל (לא מתפרסם): <a href="mailto:' . esc_attr( $c->comment_author_email ) . '" dir="ltr">' . esc_html( $c->comment_author_email ) . '</a>';
+	}
+	$u = $c->user_id ? get_userdata( (int) $c->user_id ) : null;
+	if ( $u ) {
+		$acc = esc_html( $u->display_name ) . ( strtolower( $u->user_email ) !== strtolower( (string) $c->comment_author_email ) ? ' <span dir="ltr">(' . esc_html( $u->user_email ) . ')</span>' : '' );
+		$lines[] = ( $team ? 'נכתבה מחשבון מנהל באתר: ' : 'נכתבה מחשבון רשום באתר: ' ) . $acc;
+		if ( $team ) {
+			$lines[] = 'באתר היא מופיעה בשם הכיף שבאפיה, כמו תשובה שלכם.';
+		}
+	} elseif ( $c->user_id ) {
+		$lines[] = 'נכתבה מחשבון שכבר נמחק מהאתר.';
+	} else {
+		$lines[] = 'נכתבה בלי חשבון באתר.';
+	}
+	return '<p class="m-meta">' . implode( '<br>', $lines ) . '</p>';
+}
+
 function hakef_m_comment_item( WP_Comment $c, $pending ) {
 	$team = function_exists( 'hakef_is_team' ) && hakef_is_team( $c->user_id );
 	$post = get_post( $c->comment_post_ID );
 	$html = '<li class="m-item' . ( $pending ? ' is-new' : '' ) . '">'
-		. '<div class="m-item__head"><strong class="m-item__title">' . esc_html( $team ? 'הכיף שבאפיה (תשובה שלכם)' : $c->comment_author ) . '</strong>'
+		. '<div class="m-item__head"><strong class="m-item__title">' . esc_html( $c->comment_author ? $c->comment_author : 'בלי שם' ) . '</strong>'
+		. ( $team ? ' <span class="m-badge m-badge--muted">מנהל באתר</span>' : '' )
 		. ' <span class="m-muted">על</span> <a class="text-link" href="' . esc_url( get_permalink( $post ) . ( $pending ? '' : '#comment-' . $c->comment_ID ) ) . '" target="_blank" rel="noopener">' . esc_html( $post ? $post->post_title : '' ) . '</a>'
 		. '<time class="m-muted" datetime="' . esc_attr( mysql2date( 'c', $c->comment_date ) ) . '">' . esc_html( hakef_m_date( $c->comment_date ) ) . '</time></div>'
 		. ( $c->comment_parent ? '<p class="m-meta">תשובה לתגובה של ' . esc_html( get_comment_author( $c->comment_parent ) ) . '</p>' : '' )
 		. '<div class="m-quote">' . nl2br( esc_html( $c->comment_content ) ) . '</div>'
-		. ( ! $team && $c->comment_author_email ? '<p class="m-meta">מייל (לא מתפרסם): <a href="mailto:' . esc_attr( $c->comment_author_email ) . '" dir="ltr">' . esc_html( $c->comment_author_email ) . '</a></p>' : '' )
+		. hakef_m_comment_who( $c, $team )
 		. '<div class="m-actions">';
 	if ( $pending ) {
 		$html .= hakef_m_action( 'c_approve', array( 'id' => $c->comment_ID ), 'אישור ופרסום', 'm-btn m-btn--ok' );
@@ -1198,6 +1276,69 @@ function hakef_m_handle() {
 		}
 		wp_safe_redirect( hakef_m_url( '', array( 'done' => 'ok' === $chk ? 'ai-saved' : 'ai-' . $chk ) ) . '#ai' );
 		exit;
+	}
+
+	/* וואטסאפ על הזמנה חדשה: שומרים רק אחרי שהודעת הבדיקה עברה */
+	if ( 'wan_save' === $do || 'wan_test' === $do ) {
+		if ( ! hakef_m_can( 'orders' ) || ! function_exists( 'hakef_wan_send' ) ) {
+			hakef_m_back( 'orders', array( 'done' => 'denied' ) );
+		}
+		$go = function ( $done ) {
+			wp_safe_redirect( hakef_m_url( 'orders', array( 'done' => $done ) ) . '#wa' );
+			exit;
+		};
+		$err = function ( $r ) { return 'wan-e-' . strtolower( $r ); };
+		delete_transient( 'hakef_wan_state' );
+		if ( 'wan_test' === $do ) {
+			$r = hakef_wan_send( "✅ בדיקה מהאתר hakef.com\nכך תיראה ההתראה: על כל הזמנה חדשה מהטופס באתר תגיע לכאן הודעה." );
+			hakef_wan_log( 'ok' === $r, 'הודעת בדיקה' . ( 'ok' === $r ? '' : ' · ' . $r ) );
+			$go( 'ok' === $r ? 'wan-test' : $err( $r ) );
+		}
+		if ( hakef_m_post( 'remove' ) ) {
+			delete_option( 'hakef_wa_notify' );
+			delete_option( 'hakef_wan_month' );
+			$go( 'wan-removed' );
+		}
+		$old = hakef_wan_get();
+		$o   = array(
+			'api'   => hakef_wan_api_url( hakef_m_post( 'wan_api' ) ),
+			'id'    => preg_replace( '/\D/', '', (string) hakef_m_post( 'wan_id' ) ),
+			'token' => preg_replace( '/[^A-Za-z0-9_-]/', '', (string) hakef_m_post( 'wan_token' ) ),
+			'to'    => hakef_wan_phone( hakef_m_post( 'wan_to' ) ),
+			'from'  => '',
+		);
+		if ( '' === $o['token'] && $old['token'] && $o['id'] === $old['id'] ) {
+			$o['token'] = $old['token'];   // הקוד השמור, אם לא הדביקו חדש
+		}
+		if ( ! $o['to'] ) {
+			$go( 'wan-phone' );
+		}
+		if ( ! $o['api'] ) {
+			$go( 'wan-url' );
+		}
+		if ( strlen( $o['id'] ) < 4 ) {
+			$go( $err( 'bad-id' ) );
+		}
+		if ( strlen( $o['token'] ) < 10 ) {
+			$go( $err( 'bad-token' ) );
+		}
+		$state = hakef_wan_state( $o, true );
+		if ( 'authorized' !== $state && 'sleepMode' !== $state ) {
+			$go( $err( $state ) );
+		}
+		$o['from'] = hakef_wan_wid( $o );
+		if ( $o['from'] && $o['from'] === $o['to'] ) {
+			$go( 'wan-same' );
+		}
+		$r = hakef_wan_send( "✅ מחובר! מעכשיו תגיע לכאן הודעה על כל הזמנה חדשה מהטופס באתר hakef.com.\nההודעות האלה אוטומטיות, ואין צורך לענות להן.", $o );
+		if ( 'ok' !== $r ) {
+			$go( $err( $r ) );
+		}
+		update_option( 'hakef_wa_notify', $o, false );
+		update_option( 'hakef_wan_month', gmdate( 'Y-m' ), false );   // הודעת הבדיקה כבר "שמרה" את השיחה לחודש הזה
+		delete_transient( 'hakef_wan_alerted' );
+		hakef_wan_log( true, 'חיבור' );
+		$go( 'wan-saved' );
 	}
 
 	/* מי מקבל מייל על הזמנה חדשה */

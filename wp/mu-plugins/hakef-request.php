@@ -197,6 +197,9 @@ function hakef_request_handle( WP_REST_Request $r ) {
 	}
 
 	$ok = $order_id ? hakef_order_mail( $order_id ) : false;
+	if ( $order_id ) {
+		do_action( 'hakef_order_created', $order_id );   // למשל: הודעת וואטסאפ לעסק (hakef-wa-notify.php)
+	}
 	// גם אם המייל לא יצא, הבקשה שמורה באזור הניהול
 	return ( $ok || $order_id ) ? array( 'ok' => true ) : new WP_REST_Response( array( 'ok' => false, 'error' => 'mail' ), 502 );
 }
