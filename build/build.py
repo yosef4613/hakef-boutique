@@ -124,7 +124,7 @@ def jsonld(obj):
 
 
 # בונה האתר: מופיע בתחתית כל עמוד ובנתונים שגוגל קורא
-BUILDER = {'name': 'יוסף יהודה גורדון', 'url': 'https://yygweb.com/'}
+BUILDER = {'name': 'YYG Web Design | יהודה גורדון', 'brand': 'YYG Web Design', 'person': 'יהודה גורדון', 'url': 'https://yygweb.com/'}
 
 BUSINESS = {
     '@context': 'https://schema.org', '@type': ['Bakery', 'LocalBusiness'], '@id': SITE['url'] + '/#business',
@@ -428,7 +428,7 @@ def build_home(products):
     faq_ld = {'@context': 'https://schema.org', '@type': 'FAQPage',
               'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in FAQ_GENERAL]}
     website = {'@context': 'https://schema.org', '@type': 'WebSite', 'name': SITE['name'], 'url': SITE['url'] + '/', 'inLanguage': 'he-IL',
-               'creator': {'@type': 'Person', 'name': BUILDER['name'], 'url': BUILDER['url']}}
+               'creator': {'@type': 'Organization', 'name': BUILDER['brand'], 'url': BUILDER['url'], 'founder': {'@type': 'Person', 'name': BUILDER['person']}}}
     layout('', 'בר קינוחים, פטיפורים ועוגות מעוצבות בירושלים | הכיף שבאפיה',
            'בר קינוחים ופטיפורים מעוצב, מגשי פטיפורים ועוגות מעוצבות בהזמנה אישית לבר מצווה, בת מצווה, ברית ושבע ברכות בירושלים והסביבה. כשרות מהודרת. הצעת מחיר בוואטסאפ.',
            body, extra_ld=[BUSINESS, website, faq_ld], preload=preload)

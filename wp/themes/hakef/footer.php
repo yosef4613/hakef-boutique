@@ -45,7 +45,7 @@
   <div class="container footer__bottom">
     <p>© <span data-year>2026</span> הכיף שבאפיה · ירושלים והסביבה</p>
     <p>צילומי סטודיו: Esther Andibo</p>
-    <p class="footer__built">עיצוב ובניית האתר: <a class="footer__credit" href="https://yygweb.com/" target="_blank" rel="noopener">יוסף יהודה גורדון</a></p>
+    <p class="footer__built">עיצוב ובניית האתר: <a class="footer__credit" href="https://yygweb.com/" target="_blank" rel="noopener">YYG Web Design | יהודה גורדון</a></p>
   </div>
 </footer>
 
