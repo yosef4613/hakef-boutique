@@ -72,6 +72,10 @@ add_action( 'template_redirect', function () {
 	}
 	nocache_headers();
 	header( 'X-Robots-Tag: noindex, nofollow' );
+	if ( isset( $_GET['sw'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- קובץ קבוע, בלי מידע אישי
+		hakef_m_sw();
+		exit;
+	}
 	if ( ! is_user_logged_in() ) {
 		hakef_m_login_page();
 		exit;
@@ -113,6 +117,12 @@ function hakef_m_icon( $name ) {
 		'camera'   => '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
 		'mail'     => '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
 		'magic'    => '<path d="M5 19 15.5 8.5M14 5l.8 1.7L16.5 7.5l-1.7.8L14 10l-.8-1.7-1.7-.8 1.7-.8zM19 11l.6 1.4 1.4.6-1.4.6L19 15l-.6-1.4-1.4-.6 1.4-.6zM8 3l.6 1.4L10 5l-1.4.6L8 7l-.6-1.4L6 5l1.4-.6z"/>',
+		// להתקנה כאפליקציה: טלפון עם חץ, וסמלי הדפדפן שמופיעים בהסבר
+		'phone'    => '<rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><path d="M12 6.5v7.5M9 11.2l3 3 3-3M10.5 18.3h3"/>',
+		'share'    => '<path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8.5 10.5H6.5v10h11v-10h-2"/>',
+		'plusbox'  => '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
+		'dots'     => '<circle cx="6" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18" cy="12" r="1.2" fill="currentColor"/>',
+		'kebab'    => '<circle cx="12" cy="6" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="18" r="1.2" fill="currentColor"/>',
 	);
 	return '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
 		. ( isset( $paths[ $name ] ) ? $paths[ $name ] : '' ) . '</svg>';
@@ -137,11 +147,12 @@ function hakef_m_doc( $title, $body, $tab = '', $nav = true, $editing = false ) 
 		. '<meta name="apple-mobile-web-app-capable" content="yes">' . "\n"
 		. '<meta name="mobile-web-app-capable" content="yes">' . "\n"
 		. '<meta name="apple-mobile-web-app-title" content="ניהול האתר">' . "\n"
+		. '<meta name="apple-mobile-web-app-status-bar-style" content="black">' . "\n"
 		. '<link rel="stylesheet" href="' . esc_url( hakef_m_asset( 'css/fonts.css' ) ) . '">' . "\n"
 		. '<link rel="stylesheet" href="' . esc_url( hakef_m_asset( 'css/site.css' ) ) . '">' . "\n"
 		. '<link rel="stylesheet" href="' . esc_url( hakef_m_asset( 'css/manage.css' ) ) . '">' . "\n"
 		. '<script src="' . esc_url( hakef_m_asset( 'js/manage.js' ) ) . '" defer></script>' . "\n"
-		. "</head>\n<body class=\"m-body" . ( $nav && ! $editing ? ' has-bottom-nav' : '' ) . ( $editing ? ' is-editing' : '' ) . "\">\n";
+		. "</head>\n<body class=\"m-body" . ( $nav && ! $editing ? ' has-bottom-nav' : '' ) . ( $editing ? ' is-editing' : '' ) . '" data-sw="' . esc_url( hakef_m_url( '', array( 'sw' => 1 ) ) ) . "\">\n";
 	echo '<header class="m-top"><div class="m-top__row">'
 		. '<a class="m-brand" href="' . esc_url( hakef_m_url() ) . '"><img src="/assets/img/logo-round-120.webp" srcset="/assets/img/logo-round-140.webp 2x, /assets/img/logo-round-200.webp 3x" width="62" height="56" alt="הכיף שבאפיה"><span>אזור ניהול</span></a>';
 	if ( $u->exists() ) {
@@ -428,7 +439,8 @@ function hakef_m_tab_home() {
 		$todo .= '<a class="m-todo" href="' . esc_url( hakef_m_url( 'recipes', array( 'offer' => $r->ID ) ) ) . '">' . hakef_m_icon( 'products' ) . '<span>להעלות את "' . esc_html( $r->post_title ) . '" גם כמוצר? רק לכתוב מחיר</span><i aria-hidden="true">←</i></a>';
 	}
 	$html  = '<h1 class="m-h1">שלום ' . esc_html( $name ) . '</h1>'
-		. ( $todo ? '<div class="m-todos">' . $todo . '</div>' : '<p class="m-allgood">אין הזמנות או תגובות שמחכות לטיפול.</p>' );
+		. ( $todo ? '<div class="m-todos">' . $todo . '</div>' : '<p class="m-allgood">אין הזמנות או תגובות שמחכות לטיפול.</p>' )
+		. hakef_m_app_card();
 	$quick = '';
 	if ( isset( $tabs['recipes'] ) ) {
 		$quick .= '<a class="btn btn--primary m-big" href="' . esc_url( hakef_m_url( 'recipes', array( 'edit' => 'new' ) ) ) . '">' . hakef_m_icon( 'recipes' ) . ' הוספת מתכון</a>';
@@ -460,16 +472,72 @@ function hakef_m_tab_home() {
 			. '<p><a class="text-link" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=hakef_sub_export' ), 'hakef_sub_export' ) ) . '">הורדת הרשימה (קובץ לאקסל)</a></p></section>';
 	}
 	$html .= hakef_m_ai_settings();
-	$html .= '<section class="m-card m-install"><h2 class="m-h2">אייקון במסך הבית של הטלפון</h2>'
-		. '<p>כדי לפתוח את אזור הניהול בנגיעה אחת, כמו אפליקציה:</p>'
-		. '<p><strong>באנדרואיד (כרום):</strong> תפריט שלוש הנקודות ⋮ ← "הוספה למסך הבית".</p>'
-		. '<p><strong>באייפון (ספארי):</strong> כפתור השיתוף ← "הוספה למסך הבית".</p></section>';
 	if ( isset( $tabs['recipes'] ) && function_exists( 'hakef_rr_settings' ) && defined( 'HAKEF_RR_DAYS' ) ) {
 		$s     = hakef_rr_settings();
 		$t     = $s['enabled'] ? 'כל יום ' . HAKEF_RR_DAYS[ $s['day'] ] . ' בשעה ' . (int) $s['hour'] . ':00' : 'כבויה';
 		$html .= '<section class="m-card"><h2 class="m-h2">תזכורת שבועית להעלות מתכון</h2><p>' . esc_html( $t ) . ' · <a class="text-link" href="' . esc_url( admin_url( 'edit.php?post_type=recipe&page=hakef-reminder' ) ) . '">שינוי היום והשעה</a></p></section>';
 	}
 	return $html;
+}
+
+/**
+ * "הורדת האפליקציה לטלפון": אזור הניהול כאייקון במסך הבית, שנפתח ישר לכאן במסך מלא.
+ * באנדרואיד הכפתור פותח את חלון ההתקנה של הדפדפן. באייפון אין חלון כזה, ולכן מופיע הסבר קצר עם הסמלים.
+ * כשנכנסים מהאייקון עצמו הכרטיס לא מוצג (manage.css, manage.js).
+ */
+function hakef_m_app_card() {
+	$key  = function ( $icon ) {
+		return '<span class="m-key" aria-hidden="true">' . hakef_m_icon( $icon ) . '</span>';
+	};
+	$word = function ( $w ) {
+		return '<span class="m-key m-key--word" aria-hidden="true">' . esc_html( $w ) . '</span>';
+	};
+	$added = '<button type="button" class="m-btn m-wide" data-app-added>הוספתי, האייקון כבר במסך הבית ✓</button>';
+	return '<section class="m-card m-app" id="app" data-app aria-labelledby="app-h">'
+		. '<h2 class="m-h2" id="app-h">אפליקציה לטלפון</h2>'
+		. '<p>אייקון במסך הבית: נגיעה אחת, ואזור הניהול נפתח ישר כאן, במסך מלא כמו אפליקציה.</p>'
+		. '<button type="button" class="btn btn--primary m-big m-wide" data-app-install aria-expanded="false" aria-controls="app-steps">' . hakef_m_icon( 'phone' ) . ' הורדת האפליקציה לטלפון</button>'
+		. '<div id="app-steps">'
+		. '<div class="m-app__panel" data-app-panel="ios" hidden><p class="m-app__lead">באייפון מוסיפים בשלוש נגיעות:</p><ol class="m-steps">'
+		. '<li>' . $key( 'share' ) . '<span>נוגעים בכפתור <strong>השיתוף</strong> של ספארי. לא רואים אותו? קודם בשלוש הנקודות ' . $key( 'dots' ) . ' ואז "שיתוף".</span></li>'
+		. '<li>' . $key( 'plusbox' ) . '<span>גוללים מעט למטה ובוחרים <strong>"הוספה למסך הבית"</strong>.</span></li>'
+		. '<li>' . $word( 'הוסף' ) . '<span>נוגעים ב"הוסף" בפינה למעלה. זהו!</span></li>'
+		. '</ol><p class="m-help">צריך לפתוח את האתר בספארי. אם הגעתם מקישור בוואטסאפ או במייל, קודם בוחרים "פתיחה בספארי". בפעם הראשונה שפותחים את האפליקציה נכנסים פעם אחת עם החשבון.</p>' . $added . '</div>'
+		. '<div class="m-app__panel" data-app-panel="android" hidden><p class="m-app__lead">מוסיפים מהתפריט של הדפדפן:</p><ol class="m-steps">'
+		. '<li>' . $key( 'kebab' ) . '<span>נוגעים בשלוש הנקודות בפינה למעלה (בכרום).</span></li>'
+		. '<li>' . $key( 'phone' ) . '<span>בוחרים <strong>"התקנת האפליקציה"</strong> או <strong>"הוספה למסך הבית"</strong>.</span></li>'
+		. '<li>' . $word( 'התקנה' ) . '<span>מאשרים ב"התקנה" או "הוספה". זהו!</span></li>'
+		. '</ol><p class="m-help">בדפדפן של סמסונג: התפריט ☰ למטה, "הוספת דף אל" ואז "מסך הבית". אם הגעתם מקישור בוואטסאפ או במייל, קודם פותחים את האתר בכרום.</p>' . $added . '</div>'
+		. '<p class="m-app__done" data-app-panel="done" hidden>✓ מעולה! האייקון <strong>"ניהול האתר"</strong> נמצא עכשיו במסך הבית. מעכשיו נכנסים משם.</p>'
+		. '</div></section>';
+}
+
+/**
+ * service worker קטן לאפליקציה (הכתובת /ניהול/?sw=1, ולכן הוא פועל רק באזור הניהול).
+ * לא שומר שום עמוד במטמון: כל עמוד נטען מהאתר כרגיל. רק כשאין אינטרנט מוצגת הודעה ברורה במקום שגיאה של הדפדפן.
+ */
+function hakef_m_sw() {
+	header( 'Content-Type: text/javascript; charset=utf-8' );
+	$offline = '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+		. '<meta name="theme-color" content="#2a1a1f"><title>אין חיבור לאינטרנט</title><style>'
+		. 'html{background:#2a1a1f;color:#fbf1f3;font:18px/1.6 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}'
+		. 'body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;text-align:center}'
+		. 'h1{font-size:1.4rem;margin:0 0 6px}p{margin:0;color:#e6d3d8}'
+		. 'button{margin-top:18px;min-height:54px;padding:0 30px;border:0;border-radius:999px;background:#e890a6;color:#2a1a1f;font:inherit;font-weight:700}'
+		. '</style></head><body><main><h1>אין חיבור לאינטרנט כרגע</h1><p>כשהחיבור יחזור, העמוד ייטען לבד.</p>'
+		. '<button type="button" onclick="location.reload()">לנסות שוב</button></main>'
+		. '<script>addEventListener("online",function(){location.reload()})</script></body></html>';
+	echo "/* אזור הניהול של הכיף שבאפיה כאפליקציה: בלי מטמון. כשאין אינטרנט מוצגת הודעה ברורה במקום שגיאה של הדפדפן. */\n"
+		. 'var OFFLINE = ' . wp_json_encode( $offline, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . ";\n"
+		. "self.addEventListener('install', function () { self.skipWaiting(); });\n"
+		. "self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });\n"
+		. "self.addEventListener('fetch', function (e) {\n"
+		. "  var r = e.request;\n"
+		. "  if (r.mode !== 'navigate' || r.method !== 'GET') return;\n"
+		. "  e.respondWith(fetch(r).catch(function () {\n"
+		. "    return new Response(OFFLINE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });\n"
+		. "  }));\n"
+		. "});\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- קוד קבוע
 }
 
 /** פניות בוואטסאפ מהאתר: כמה לחצו, מאילו עמודים ומאיזה כפתור */

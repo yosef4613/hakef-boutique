@@ -168,7 +168,24 @@
 .m-todo span { flex: 1; }
 .m-todo i { font-style: normal; color: var(--accent); font-size: 1.3rem; }
 .m-allgood { color: var(--ink-2); margin: 10px 0 18px; padding: 14px 16px; border-radius: 14px; border: 1px dashed var(--line); }
-.m-install { display: none; }
+/* "הורדת האפליקציה לטלפון": רק בטלפון, ולא כשכבר נכנסים מהאייקון */
+.m-app { display: none; border-color: var(--accent); }
+.m-app > p { margin: 0 0 14px; color: var(--ink-2); }
+.m-app .m-big { margin: 0; }
+.m-app [hidden] { display: none !important; }   /* גם לכפתור, ש־.btn נותן לו display */
+.m-app__panel { margin-top: 16px; }
+.m-app__lead { font-weight: 700; margin: 0 0 10px; }
+.m-steps { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 10px; }
+.m-steps li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); line-height: 1.55; }
+.m-steps li > span:last-child { flex: 1; }
+.m-key { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--accent); vertical-align: middle; }
+.m-key svg { width: 22px; height: 22px; }
+.m-steps li > span:last-child .m-key { width: 30px; height: 30px; border-radius: 8px; margin: 0 2px; }
+.m-steps li > span:last-child .m-key svg { width: 18px; height: 18px; }
+.m-key--word { width: auto; min-width: 40px; padding: 0 8px; font-size: 0.9rem; font-weight: 700; color: #6cb3ff; }
+.m-app .m-help { margin: 0 0 12px; }
+.m-app__done { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border-inline-start: 5px solid #7bd389; }
 
 /* שדה התמונה */
 .m-photo__drop { position: relative; display: grid; gap: 10px; cursor: pointer; max-width: 420px; }
@@ -213,12 +230,13 @@
   .m-top__row { padding-block: 6px; }
   .m-brand img { width: 44px; }
   .m-top__user a { padding: 10px 2px; }
-  .m-install { display: block; }
+  .m-app { display: block; }
   .m-quick { display: grid; grid-template-columns: 1fr; }
   .m-main { padding-top: 18px; }
 }
-/* כשנפתח מהאייקון במסך הבית, אין צורך בהסבר איך להוסיף אותו */
-@media (display-mode: standalone) { .m-install { display: none !important; } }
+/* כשנפתח מהאייקון במסך הבית, אין צורך בכפתור ההתקנה */
+@media (display-mode: standalone) { .m-app { display: none !important; } }
+.is-app .m-app { display: none !important; }
 .m-photo__drop:not(.has-img) .m-photo__preview { aspect-ratio: auto; height: 140px; }
 
 /* מי מקבל מייל על הזמנה חדשה */

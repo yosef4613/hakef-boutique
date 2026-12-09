@@ -306,6 +306,62 @@
     sync();
   });
 
+  /* ---------- אפליקציה בטלפון: service worker קטן (בלי מטמון, רק הודעה כשאין אינטרנט) */
+  var swUrl = document.body.getAttribute('data-sw');
+  if (swUrl && 'serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register(swUrl).catch(function () {}); });
+  }
+
+  /* ---------- "הורדת האפליקציה לטלפון": באנדרואיד חלון ההתקנה של הדפדפן, באייפון הסבר עם הסמלים */
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (standalone) document.body.classList.add('is-app');
+  var app = document.querySelector('[data-app]');
+  if (app && !standalone) {
+    var KEY = 'hakef-app-installed';
+    var remember = function () { try { localStorage.setItem(KEY, '1'); } catch (e) { /* גלישה פרטית */ } };
+    var installed = false;
+    try { installed = localStorage.getItem(KEY) === '1'; } catch (e) { /* גלישה פרטית */ }
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var installBtn = app.querySelector('[data-app-install]');
+    var askEvent = null;
+    var show = function (name) {
+      Array.prototype.forEach.call(app.querySelectorAll('[data-app-panel]'), function (p) {
+        p.hidden = p.getAttribute('data-app-panel') !== name;
+      });
+      installBtn.setAttribute('aria-expanded', name === 'ios' || name === 'android' ? 'true' : 'false');
+    };
+    var done = function () {
+      remember();
+      installBtn.hidden = true;
+      show('done');
+    };
+    // כבר הותקן מהדפדפן הזה: הכרטיס עובר לסוף העמוד, ולא תופס את הראש
+    if (installed && app.parentNode) app.parentNode.appendChild(app);
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      if (!app.offsetParent) return;   // במחשב הכרטיס מוסתר: הדפדפן מציע התקנה בדרך שלו
+      e.preventDefault();
+      askEvent = e;
+      if (!app.querySelector('[data-app-panel="android"]').hidden) show('');   // אפשר להתקין ישר מהכפתור
+    });
+    window.addEventListener('appinstalled', done);
+    installBtn.addEventListener('click', function () {
+      if (askEvent) {
+        var ev = askEvent;
+        askEvent = null;
+        ev.prompt();
+        if (ev.userChoice) ev.userChoice.then(function (r) { if (r && r.outcome === 'accepted') done(); }).catch(function () {});
+        return;
+      }
+      var name = ios ? 'ios' : 'android';
+      var panel = app.querySelector('[data-app-panel="' + name + '"]');
+      if (!panel.hidden) { show(''); return; }
+      show(name);
+      if (panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    Array.prototype.forEach.call(app.querySelectorAll('[data-app-added]'), function (b) { b.addEventListener('click', done); });
+  }
+
   /* ---------- יציאה מטופס עם שינויים שלא נשמרו */
   Array.prototype.forEach.call(document.querySelectorAll('[data-m-form]'), function (f) {
     f.addEventListener('input', function () { dirty = true; });
